@@ -43,6 +43,23 @@ const Calc = (() => {
     return { start, pts };
   };
 
-  return { effetti, saldi, storico };
+  // Flusso di cassa di un conto dal giorno `da` (AAAA-MM-GG, '' = sempre): entrate (redditi, interessi), uscite (spese), altri (trasferimenti, risparmi).
+  const flusso = (movs, n, da = '', dal = '') => {
+    const r = { entrate: 0, uscite: 0, altri: 0 };
+    for (const m of movs) {
+      const g = m.t.slice(0, 10);
+      if (g < da || g < dal) continue;
+      for (const [c, d] of effetti(m)) {
+        if (c !== n) continue;
+        if (m.tipo === 'SPESE') r.uscite += d;
+        else if (m.tipo === 'REDDITO' || (m.tipo === 'RISPARMI' && d > 0 && /^interess/i.test(m.desc || ''))) r.entrate += d;
+        else r.altri += d;
+      }
+    }
+    for (const k in r) r[k] = Math.round(r[k] * 100) / 100;
+    return r;
+  };
+
+  return { effetti, saldi, storico, flusso };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
