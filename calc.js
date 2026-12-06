@@ -43,12 +43,12 @@ const Calc = (() => {
     return { start, pts };
   };
 
-  // Flusso di cassa di un conto dal giorno `da` (AAAA-MM-GG, '' = sempre): entrate (redditi, interessi), uscite (spese), altri (trasferimenti, risparmi).
-  const flusso = (movs, n, da = '', dal = '') => {
+  // Flusso di cassa di un conto nel periodo `pre` (prefisso della data: 'AAAA-MM', 'AAAA', '' = sempre): entrate (redditi, interessi), uscite (spese), altri (trasferimenti, risparmi).
+  const flusso = (movs, n, pre = '', dal = '') => {
     const r = { entrate: 0, uscite: 0, altri: 0 };
     for (const m of movs) {
       const g = m.t.slice(0, 10);
-      if (g < da || g < dal) continue;
+      if (!m.t.startsWith(pre) || g < dal) continue;
       for (const [c, d] of effetti(m)) {
         if (c !== n) continue;
         if (m.tipo === 'SPESE') r.uscite += d;
