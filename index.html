@@ -350,10 +350,22 @@ function movConto(n) {
   return `<div class="card"><div class="ch"><span class="h">Movimenti</span><span class="mu">${l.length}</span></div>${h || vuoto('Nessun movimento')}${l.length > ui.n ? '<button class="btn" data-a="piu" style="margin-top:12px">Mostra altri</button>' : ''}${ui.n > 15 ? '<button class="btn" data-a="meno" style="margin-top:12px">Mostra meno</button>' : ''}</div>`;
 }
 
+// Flusso di cassa del conto nel periodo scelto, e quota delle spese totali passata da questo conto.
+function flussoCard(n) {
+  const g = PER[ui.per][1], da = g ? new Date(Date.now() - g * 864e5).toISOString().slice(0, 10) : '', cs = S.cfg.conti;
+  const F = Calc.flusso(S.m, n, da, cs.find(x => x.n === n).dal || '');
+  const tot = cs.reduce((t, c) => t - Calc.flusso(S.m, c.n, da, c.dal || '').uscite, 0), mie = -F.uscite, q = tot ? mie / tot * 100 : 0, fl = F.entrate + F.uscite;
+  return `<div class="card"><div class="ch"><span class="h">Flusso di cassa</span><span class="mu">${PER[ui.per][2]}</span></div>
+  <div class="big ${fl < 0 ? 'neg' : 'pos'}" style="margin-top:6px">${segnoE(fl)}</div><div class="mu">entrate meno uscite</div>
+  <div class="sg"><div><div class="lbl">Entrate</div><b class="pos">+${eur(F.entrate)}</b></div><div><div class="lbl">Uscite</div><b class="neg">−${eur(mie)}</b></div></div>
+  ${F.altri ? `<div class="mu" style="margin-top:10px">${segnoE(F.altri)} tra trasferimenti e risparmi (non contano nel flusso)</div>` : ''}
+  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:16px 0 4px"><span class="lbl">Quota delle spese</span><b>${pc1(q)}</b></div><div class="trk"><div class="fill ac" style="width:${Math.min(100, q)}%"></div></div><div class="mu" style="margin-top:6px">${eur(mie)} su ${eur(tot)} spesi da tutti i conti</div></div>`;
+}
+
 function contoDet(n) {
   if (n === 'PAC FINECO' && (S.cfg.etf || []).length) return fincoDet();
   const cs = S.cfg.conti, c = cs.find(x => x.n === n), sd = Calc.saldi(S.m, cs), st = Calc.storico(S.m, [c]);
-  let x = `<div class="card">${grafico(st, n === 'PAC FINECO' ? 'Versato' : 'Saldo', sd[n])}</div>`;
+  let x = `<div class="card">${grafico(st, n === 'PAC FINECO' ? 'Versato' : 'Saldo', sd[n])}</div>` + flussoCard(n);
   if (n === 'PAC FINECO') {
     const tot = cs.reduce((t, y) => t + val(y, sd), 0), dif = c.val == null ? 0 : c.val - sd[n];
     x += `<div class="card"><div class="ch"><span class="h">Valore di mercato</span></div>${c.val == null ? '<div class="mu">Non impostato. Inseriscilo in Altro › Conti per vedere guadagno o perdita.</div>'
