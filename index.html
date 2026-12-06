@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tasca</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tasca">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f3d38">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--tx:#1b2422;--mut:#6b7a76;--ac:#0f766e;--ac2:#e0a526;--neg:#b4452f;--pos:#0f766e;--ln:#e3ded2}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1614;--card:#18221f;--tx:#e8efec;--mut:#8da29c;--ac:#34b3a3;--ac2:#e0a526;--neg:#e07a62;--pos:#4cc4b3;--ln:#25322e}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.35 -apple-system,system-ui,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+main{max-width:760px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px 14px}
+h1{font-size:26px;margin:4px 0 12px}h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:20px 0 8px}
+.card{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.grid .card{margin:0}
+.big{font-size:30px;font-weight:700;letter-spacing:-.02em}small,.mut{color:var(--mut);font-size:13px}
+.r{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ln)}.r:last-child{border:0}
+.neg{color:var(--neg)}.pos{color:var(--pos)}b{font-weight:600}
+.bar{height:6px;background:var(--ln);border-radius:3px;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}.bar i.over{background:var(--neg)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:11px 0 9px;background:none;border:0;color:var(--mut);font-size:11px}nav button.on{color:var(--ac);font-weight:600}
+nav button span{display:block;font-size:20px}
+.fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;border:0;background:var(--ac);color:#fff;font-size:30px;box-shadow:0 4px 14px #0004}
+.mese{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.mese button,.lnk{background:none;border:0;color:var(--ac);font-size:18px;padding:4px 10px}
+.lnk{font-size:15px;padding:2px 0}
+select,input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:9px;padding:9px;width:100%}
+dialog{border:0;border-radius:16px;padding:16px;width:min(92vw,420px);background:var(--card);color:var(--tx)}dialog::backdrop{background:#0008}
+dialog label{display:block;margin:8px 0;font-size:13px;color:var(--mut)}dialog h3{margin:0 0 6px}
+.bt{display:flex;flex-direction:row-reverse;gap:8px;margin-top:14px}.bt button{flex:1;padding:11px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);font:inherit}.bt .p{background:var(--ac);color:#fff;border:0}
+.btn{padding:10px 14px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);font:inherit;margin:4px 6px 4px 0}.btn.p{background:var(--ac);color:#fff;border:0}
+.dia{font-size:13px;color:var(--mut);margin:14px 0 4px}
+</style>
+</head>
+<body>
+<main id="v"></main>
+<button class="fab" id="fab" aria-label="Nuovo movimento">+</button>
+<nav id="nav"></nav>
+<dialog id="d"></dialog>
+<datalist id="cats"></datalist>
+<input type="file" id="file" accept="application/json" hidden>
+<script src="calc.js"></script>
+<script>
+const KEY = 'tasca.v1';
+const TIPI = [['SPESE', 'Spesa'], ['REDDITO', 'Entrata'], ['TRASFERIMENTO', 'Trasferimento'], ['RISPARMI', 'Risparmio']];
+// Nessun dato personale nel codice: i valori veri arrivano dal foglio o dall'import.
+const DEF = {
+  conti: [
+    { n: 'Conto intesa', l: 'Intesa Sanpaolo', iniz: 0, dal: '2026-01-01' },
+    { n: 'Revolut', l: 'Revolut', iniz: 0, dal: '2026-01-01' },
+    { n: 'Deposito Trade Rep', l: 'Trade Republic', iniz: 0, dal: null },
+    { n: 'PAC FINECO', l: 'Fineco', iniz: 0, dal: null },
+    { n: 'Contanti', l: 'Contanti', iniz: 0, dal: '2026-01-01' }],
+  cat: ['alimentari', 'Benzina', 'veicolo', 'Abbonamenti', 'Bar, Caffè, ristorante', 'Salute', 'elettronica e accessori', 'Acquisti ', 'Stipendio', 'Regali', 'PAC', 'Fondo di Emergenza'],
+  bud: {}, pian: [], reg: [], carte: {}, url: '', key: ''
+};
+let S = JSON.parse(localStorage[KEY] || 'null') || { m: [], del: [], cfg: DEF, sync: '' };
+let ui = { tab: 'home', mese: new Date().toISOString().slice(0, 7), conto: '' };
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const eur = n => (+n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+const sum = a => a.reduce((s, m) => s + m.amt, 0);
+const uid = () => 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const nowIso = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 19); };
+const mesi = m => new Date(m + '-15').toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+const shift = (m, k) => { const d = new Date(m + '-15'); d.setMonth(d.getMonth() + k); return d.toISOString().slice(0, 7); };
+const nomeConto = n => (S.cfg.conti.find(c => c.n === n) || {}).l || n;
+const save = () => { localStorage[KEY] = JSON.stringify(S); render(); };
+
+// ---------- viste ----------
+const segno = m => m.tipo === 'SPESE' ? '−' : m.tipo === 'REDDITO' ? '+' : '';
+const classe = m => m.tipo === 'SPESE' ? 'neg' : m.tipo === 'REDDITO' ? 'pos' : '';
+const meseNav = () => `<div class="mese"><button data-a="mm" data-k="-1">‹</button><b>${mesi(ui.mese)}</b><button data-a="mm" data-k="1">›</button></div>`;
+const spesaPer = (mm) => { const by = {}; mm.filter(m => m.tipo === 'SPESE').forEach(m => by[m.cat] = (by[m.cat] || 0) + m.amt); return by; };
+
+function home() {
+  const sd = Calc.saldi(S.m, S.cfg.conti), mm = S.m.filter(m => m.t.startsWith(ui.mese));
+  const sp = sum(mm.filter(m => m.tipo === 'SPESE')), en = sum(mm.filter(m => m.tipo === 'REDDITO'));
+  const by = Object.entries(spesaPer(mm)).sort((a, b) => b[1] - a[1]), max = by[0] ? by[0][1] : 1;
+  return `<h1>Tasca</h1>
+  <div class="card"><small>Patrimonio</small><div class="big">${eur(Object.values(sd).reduce((a, b) => a + b, 0))}</div></div>
+  <div class="grid">${S.cfg.conti.map(c => `<div class="card"><small>${esc(c.l)}</small><div><b>${eur(sd[c.n])}</b></div></div>`).join('')}</div>
+  <h2>Mese</h2>${meseNav()}
+  <div class="grid"><div class="card"><small>Spese</small><div class="big neg" style="font-size:22px">${eur(sp)}</div></div>
+  <div class="card"><small>Entrate</small><div class="big pos" style="font-size:22px">${eur(en)}</div></div></div>
+  <h2>Spese per categoria</h2><div class="card">${by.length ? by.map(([c, v]) => `<div style="margin:8px 0"><div class="r" style="padding:0;border:0"><span>${esc(c)}</span><b>${eur(v)}</b></div><div class="bar"><i style="width:${v / max * 100}%"></i></div></div>`).join('') : '<small>Nessuna spesa</small>'}</div>
+  ${due().length ? `<h2>Da registrare</h2><div class="card">${due().map(pianRiga).join('')}</div>` : ''}`;
+}
+
+function movimenti() {
+  const l = S.m.filter(m => m.t.startsWith(ui.mese) && (!ui.conto || m.conto.includes(ui.conto))).sort((a, b) => b.t.localeCompare(a.t));
+  let g = '', h = '';
+  for (const m of l) {
+    const day = m.t.slice(0, 10);
+    if (day !== g) { g = day; h += `<div class="dia">${new Date(day).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}</div>`; }
+    h += `<div class="card r" data-a="edit" data-id="${m.id}" style="border-radius:12px;margin-bottom:4px"><div><b>${esc(m.desc || m.cat || m.tipo)}</b><br><small>${esc(m.cat)}${m.cat ? ' · ' : ''}${esc(m.tipo === 'TRASFERIMENTO' ? m.conto.split(' → ').map(nomeConto).join(' → ') : nomeConto(m.conto))} · ${m.t.slice(11, 16)}</small></div><span class="${classe(m)}">${segno(m)}${eur(m.amt)}</span></div>`;
+  }
+  return `<h1>Movimenti</h1>${meseNav()}
+  <select data-a="fc">${[['', 'Tutti i conti'], ...S.cfg.conti.map(c => [c.n, c.l])].map(([v, t]) => `<option value="${esc(v)}" ${v === ui.conto ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>${h || '<p class="mut">Nessun movimento.</p>'}`;
+}
+
+function budget() {
+  const by = spesaPer(S.m.filter(m => m.t.startsWith(ui.mese)));
+  const cats = [...new Set([...Object.keys(S.cfg.bud), ...Object.keys(by)])];
+  return `<h1>Budget</h1>${meseNav()}${cats.map(c => {
+    const b = S.cfg.bud[c], s = by[c] || 0;
+    return `<div class="card" data-a="bud" data-c="${esc(c)}"><div class="r" style="padding:0;border:0"><b>${esc(c)}</b><span>${eur(s)}${b ? ' / ' + eur(b) : ''}</span></div>${b ? `<div class="bar"><i class="${s > b ? 'over' : ''}" style="width:${Math.min(100, s / b * 100)}%"></i></div>` : '<small>Tocca per impostare un budget</small>'}</div>`;
+  }).join('') || '<p class="mut">Nessuna spesa questo mese.</p>'}
+  <button class="btn" data-a="budnew">+ Budget per categoria</button>`;
+}
+
+const due = () => {
+  const ym = nowIso().slice(0, 7), g = +nowIso().slice(8, 10);
+  return S.cfg.pian.filter(p => p.on !== 0 && p.ult !== ym && p.g <= g);
+};
+const pianRiga = p => `<div class="r"><div><b>${esc(p.nome)}</b><br><small>giorno ${p.g} · ${esc(nomeConto(p.conto))}</small></div><span><b class="${p.tipo === 'REDDITO' ? 'pos' : 'neg'}">${eur(p.amt)}</b> <button class="btn p" data-a="pagato" data-id="${p.id}">Registra</button></span></div>`;
+function pianificati() {
+  return `<h1>Pianificati</h1><p class="mut">Pagamenti ricorrenti mensili: arrivano in “Da registrare” dal giorno indicato.</p>
+  <div class="card">${S.cfg.pian.map(p => `<div class="r" data-a="pedit" data-id="${p.id}"><div><b>${esc(p.nome)}</b><br><small>ogni ${p.g} · ${esc(p.cat)} · ${esc(nomeConto(p.conto))}</small></div><b class="${p.tipo === 'REDDITO' ? 'pos' : 'neg'}">${eur(p.amt)}</b></div>`).join('') || '<small>Nessuno</small>'}</div>
+  <button class="btn p" data-a="pnew">+ Nuovo</button>
+  ${due().length ? `<h2>Da registrare</h2><div class="card">${due().map(pianRiga).join('')}</div>` : ''}`;
+}
+
+function altro() {
+  const c = S.cfg;
+  return `<h1>Altro</h1>
+  <h2>Backup su foglio Google</h2><div class="card"><small>${c.url ? 'Collegato' : 'Non collegato'} · ultima sincronizzazione: ${esc(S.sync || 'mai')}</small><br>
+  <button class="btn p" data-a="sync">Sincronizza ora</button><button class="btn" data-a="coll">Collega foglio</button></div>
+  <h2>Conti</h2><div class="card">${c.conti.map(x => `<div class="r" data-a="conto" data-n="${esc(x.n)}"><span>${esc(x.l)}</span><small>iniziale ${eur(x.iniz)}${x.dal ? ' dal ' + x.dal : ''}</small></div>`).join('')}</div>
+  <h2>Regole automatiche</h2><div class="card"><small>Se la descrizione contiene la parola → categoria (valgono per i pagamenti Apple Pay).</small>
+  ${c.reg.map((r, i) => `<div class="r" data-a="reg" data-i="${i}"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}<button class="btn" data-a="regnew">+ Regola</button></div>
+  <h2>Carte → conto</h2><div class="card">${Object.entries(c.carte).map(([k, v]) => `<div class="r" data-a="carta" data-k="${esc(k)}"><span>${esc(k)}</span><b>${esc(nomeConto(v))}</b></div>`).join('')}<button class="btn" data-a="cartanew">+ Carta</button></div>
+  <h2>Dati</h2><button class="btn" data-a="exp">Esporta JSON</button><button class="btn" data-a="imp">Importa JSON</button>`;
+}
+
+function render() {
+  $('#v').innerHTML = { home, mov: movimenti, bud: budget, pian: pianificati, altro }[ui.tab]();
+  $('#nav').innerHTML = [['home', '◉', 'Home'], ['mov', '☰', 'Movimenti'], ['bud', '◔', 'Budget'], ['pian', '↻', 'Pianificati'], ['altro', '⋯', 'Altro']]
+    .map(([t, i, l]) => `<button data-a="tab" data-t="${t}" class="${ui.tab === t ? 'on' : ''}"><span>${i}</span>${l}</button>`).join('');
+  $('#cats').innerHTML = S.cfg.cat.map(c => `<option value="${esc(c)}">`).join('');
+  $('#fab').style.display = ui.tab === 'mov' || ui.tab === 'home' ? '' : 'none';
+}
+
+// ---------- finestre di modifica ----------
+function dlg(titolo, campi, v, ok, extra) {
+  const d = $('#d');
+  const draw = v => {
+    d.innerHTML = `<form method="dialog"><h3>${titolo}</h3>${campi(v).map(f => `<label>${f.l}${f.t === 'select'
+      ? `<select name="${f.n}" ${f.re ? 'data-re' : ''}>${f.o.map(o => { const [a, b] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(a)}" ${a == v[f.n] ? 'selected' : ''}>${esc(b)}</option>`; }).join('')}</select>`
+      : `<input name="${f.n}" type="${f.t || 'text'}" step="any" ${f.req ? 'required' : ''} ${f.list ? `list="${f.list}"` : ''} value="${esc(v[f.n])}">`}</label>`).join('')}
+    <div class="bt"><button value="ok" class="p">Salva</button><button value="x" formnovalidate>Annulla</button>${extra ? `<button type="button" data-x>${extra.l}</button>` : ''}</div></form>`;
+    const f = d.querySelector('form');
+    d.querySelector('[data-re]')?.addEventListener('change', () => draw({ ...v, ...Object.fromEntries(new FormData(f)) }));
+    d.querySelector('[data-x]')?.addEventListener('click', () => { d.close('x'); extra.f(); });
+  };
+  draw(v);
+  d.onclose = () => { if (d.returnValue === 'ok') ok(Object.fromEntries(new FormData(d.querySelector('form')))); d.returnValue = ''; };
+  d.showModal();
+}
+const nuovaCat = c => { if (c && !S.cfg.cat.includes(c)) S.cfg.cat.push(c); };
+const contiN = () => S.cfg.conti.map(c => [c.n, c.l]);
+
+function movForm(old) {
+  const [da, a] = old && old.tipo === 'TRASFERIMENTO' ? old.conto.split(' → ') : [S.cfg.conti[0].n, S.cfg.conti[4].n];
+  const v0 = old ? { ...old, da, a } : { tipo: 'SPESE', t: nowIso(), amt: '', cat: '', desc: '', conto: S.cfg.conti[0].n, da, a };
+  dlg(old ? 'Modifica movimento' : 'Nuovo movimento', v => [
+    { n: 'tipo', l: 'Tipo', t: 'select', o: TIPI, re: 1 }, { n: 'amt', l: 'Importo (€)', t: 'number', req: 1 },
+    ...(v.tipo === 'TRASFERIMENTO' ? [{ n: 'da', l: 'Da', t: 'select', o: contiN() }, { n: 'a', l: 'A', t: 'select', o: contiN() }]
+      : [{ n: 'cat', l: 'Categoria', list: 'cats' }, { n: 'conto', l: 'Conto', t: 'select', o: contiN() }]),
+    { n: 'desc', l: 'Descrizione' }, { n: 'tt', l: 'Data e ora', t: 'datetime-local' }],
+    { ...v0, tt: v0.t.slice(0, 16) },
+    d => {
+      const tr = d.tipo === 'TRASFERIMENTO';
+      const m = { ...(old || { id: uid() }), tipo: d.tipo, amt: Math.abs(+d.amt), desc: d.desc, cat: tr ? 'Trasferimento' : d.cat, conto: tr ? d.da + ' → ' + d.a : d.conto, t: (d.tt || nowIso()).slice(0, 16) + ':00', dirty: 1 };
+      nuovaCat(m.cat);
+      S.m = old ? S.m.map(x => x.id === old.id ? m : x) : [...S.m, m];
+      save();
+    },
+    old && { l: 'Elimina', f: () => { if (old.row) S.del.push(old.row); S.m = S.m.filter(x => x.id !== old.id); save(); } });
+}
+
+function pianForm(p) {
+  dlg(p ? 'Modifica pianificato' : 'Nuovo pianificato', () => [
+    { n: 'nome', l: 'Nome', req: 1 }, { n: 'amt', l: 'Importo (€)', t: 'number', req: 1 }, { n: 'tipo', l: 'Tipo', t: 'select', o: [['SPESE', 'Spesa'], ['REDDITO', 'Entrata']] },
+    { n: 'cat', l: 'Categoria', list: 'cats' }, { n: 'conto', l: 'Conto', t: 'select', o: contiN() }, { n: 'g', l: 'Giorno del mese', t: 'number', req: 1 }],
+    p || { nome: '', amt: '', tipo: 'SPESE', cat: '', conto: S.cfg.conti[0].n, g: 1 },
+    d => { const n = { ...(p || { id: uid() }), ...d, amt: +d.amt, g: Math.min(28, +d.g) }; nuovaCat(n.cat); S.cfg.pian = p ? S.cfg.pian.map(x => x.id === p.id ? n : x) : [...S.cfg.pian, n]; save(); },
+    p && { l: 'Elimina', f: () => { S.cfg.pian = S.cfg.pian.filter(x => x.id !== p.id); save(); } });
+}
+
+// ---------- azioni ----------
+const A = {
+  tab: e => { ui.tab = e.dataset.t; render(); },
+  mm: e => { ui.mese = shift(ui.mese, +e.dataset.k); render(); },
+  fc: e => { ui.conto = e.value; render(); },
+  edit: e => movForm(S.m.find(m => m.id === e.dataset.id)),
+  pnew: () => pianForm(), pedit: e => pianForm(S.cfg.pian.find(p => p.id === e.dataset.id)),
+  pagato: e => {
+    const p = S.cfg.pian.find(x => x.id === e.dataset.id), ym = nowIso().slice(0, 7);
+    S.m.push({ id: uid(), t: `${ym}-${String(p.g).padStart(2, '0')}T12:00:00`, tipo: p.tipo, cat: p.cat, desc: p.nome, amt: p.amt, conto: p.conto, dirty: 1 });
+    p.ult = ym; save();
+  },
+  bud: e => dlg('Budget mensile: ' + e.dataset.c, () => [{ n: 'b', l: 'Importo (€, vuoto = nessuno)', t: 'number' }], { b: S.cfg.bud[e.dataset.c] || '' },
+    d => { d.b ? S.cfg.bud[e.dataset.c] = +d.b : delete S.cfg.bud[e.dataset.c]; save(); }),
+  budnew: () => dlg('Nuovo budget', () => [{ n: 'c', l: 'Categoria', list: 'cats', req: 1 }, { n: 'b', l: 'Importo (€)', t: 'number', req: 1 }], { c: '', b: '' },
+    d => { S.cfg.bud[d.c] = +d.b; nuovaCat(d.c); save(); }),
+  conto: e => { const c = S.cfg.conti.find(x => x.n === e.dataset.n); dlg(c.l, () => [{ n: 'iniz', l: 'Saldo iniziale (€)', t: 'number' }, { n: 'dal', l: 'Vale dal (AAAA-MM-GG, vuoto = sempre)' }], { iniz: c.iniz, dal: c.dal || '' },
+    d => { c.iniz = +d.iniz || 0; c.dal = d.dal || null; save(); }); },
+  reg: e => regForm(+e.dataset.i), regnew: () => regForm(),
+  carta: e => cartaForm(e.dataset.k), cartanew: () => cartaForm(),
+  coll: () => dlg('Collega foglio', () => [{ n: 'url', l: 'URL Apps Script (…/exec)' }, { n: 'key', l: 'Chiave', t: 'password' }], { url: S.cfg.url, key: S.cfg.key },
+    d => { S.cfg.url = d.url.trim(); S.cfg.key = d.key.trim(); save(); sync(); }),
+  sync: () => sync(true),
+  exp: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = 'tasca-' + nowIso().slice(0, 10) + '.json'; a.click(); },
+  imp: () => $('#file').click(),
+};
+function regForm(i) {
+  const r = S.cfg.reg[i] || ['', ''];
+  dlg('Regola', () => [{ n: 'k', l: 'Parole (separate da |)', req: 1 }, { n: 'c', l: 'Categoria', list: 'cats', req: 1 }], { k: r[0], c: r[1] },
+    d => { S.cfg.reg[i ?? S.cfg.reg.length] = [d.k, d.c]; nuovaCat(d.c); save(); }, i != null && { l: 'Elimina', f: () => { S.cfg.reg.splice(i, 1); save(); } });
+}
+function cartaForm(k) {
+  dlg('Carta', () => [{ n: 'k', l: 'Nome carta (come in Wallet)', req: 1 }, { n: 'c', l: 'Conto', t: 'select', o: contiN() }], { k: k || '', c: S.cfg.carte[k] || S.cfg.conti[0].n },
+    d => { if (k) delete S.cfg.carte[k]; S.cfg.carte[d.k] = d.c; save(); }, k && { l: 'Elimina', f: () => { delete S.cfg.carte[k]; save(); } });
+}
+document.addEventListener('click', e => { const t = e.target.closest('[data-a]'); if (t && t.tagName !== 'SELECT') A[t.dataset.a](t); });
+document.addEventListener('change', e => { if (e.target.dataset.a === 'fc') A.fc(e.target); });
+$('#fab').onclick = () => movForm();
+$('#file').onchange = async e => {
+  try { const j = JSON.parse(await e.target.files[0].text()); if (!j.m || !j.cfg) throw 0; if (confirm('Sostituire tutti i dati con il file?')) { S = j; save(); } } catch { alert('File non valido'); }
+  e.target.value = '';
+};
+
+// ---------- backup sul foglio ----------
+async function api(b) {
+  const r = await fetch(S.cfg.url, { method: 'POST', body: JSON.stringify({ key: S.cfg.key, ...b }) }); // text/plain: niente preflight
+  const j = await r.json();
+  if (j.err) throw new Error(j.err);
+  return j;
+}
+let busy = 0;
+async function sync(manuale) {
+  if (!S.cfg.url || busy) return;
+  busy = 1;
+  try {
+    for (const row of S.del.splice(0)) await api({ a: 'del', row });
+    for (const m of S.m.filter(x => x.dirty)) {
+      const body = { tipo: m.tipo, cat: m.cat, desc: m.desc, amt: m.amt, conto: m.conto, t: m.t };
+      if (m.row) await api({ a: 'set', row: m.row, m: body }); else m.row = (await api({ a: 'add', m: body })).row;
+      delete m.dirty;
+    }
+    const dump = await api({ a: 'dump' }), noti = new Set(S.m.map(m => m.row));
+    const nuovi = dump.rows.filter(r => !noti.has(r.row)).map(r => ({ ...r, id: 'r' + r.row }));
+    if (!S.m.length && dump.cfg) S.cfg = { ...S.cfg, ...dump.cfg, url: S.cfg.url, key: S.cfg.key }; // primo avvio: prendo la configurazione dal foglio
+    S.m.push(...nuovi);
+    nuovi.forEach(m => nuovaCat(m.cat));
+    const { url, key, ...cfg } = S.cfg;
+    await api({ a: 'cfg', cfg });
+    S.sync = new Date().toLocaleString('it-IT'); save();
+    if (manuale) alert(nuovi.length ? `Importati ${nuovi.length} movimenti dal foglio.` : 'Tutto allineato.');
+  } catch (err) { if (manuale) alert('Sincronizzazione fallita: ' + err.message); }
+  busy = 0;
+}
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sync());
+
+render();
+sync();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
