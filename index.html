@@ -85,8 +85,8 @@ function home() {
   const sp = sum(mm.filter(m => m.tipo === 'SPESE')), en = sum(mm.filter(m => m.tipo === 'REDDITO'));
   const by = Object.entries(spesaPer(mm)).sort((a, b) => b[1] - a[1]), max = by[0] ? by[0][1] : 1;
   return `<h1>Tasca</h1>
-  <div class="card"><small>Patrimonio</small><div class="big">${eur(Object.values(sd).reduce((a, b) => a + b, 0))}</div></div>
-  <div class="grid">${S.cfg.conti.map(c => `<div class="card"><small>${esc(c.l)}</small><div><b>${eur(sd[c.n])}</b></div></div>`).join('')}</div>
+  <div class="card"><small>Patrimonio</small><div class="big">${eur(S.cfg.conti.reduce((t, c) => t + (c.val ?? sd[c.n]), 0))}</div></div>
+  <div class="grid">${S.cfg.conti.map(c => `<div class="card"><small>${esc(c.l)}</small><div><b>${eur(c.val ?? sd[c.n])}</b></div>${c.val == null ? '' : `<small>versato ${eur(sd[c.n])} · <span class="${c.val >= sd[c.n] ? 'pos' : 'neg'}">${c.val >= sd[c.n] ? '+' : ''}${eur(c.val - sd[c.n])}</span></small>`}</div>`).join('')}</div>
   <h2>Mese</h2>${meseNav()}
   <div class="grid"><div class="card"><small>Spese</small><div class="big neg" style="font-size:22px">${eur(sp)}</div></div>
   <div class="card"><small>Entrate</small><div class="big pos" style="font-size:22px">${eur(en)}</div></div></div>
@@ -211,8 +211,8 @@ const A = {
     d => { d.b ? S.cfg.bud[e.dataset.c] = +d.b : delete S.cfg.bud[e.dataset.c]; save(); }),
   budnew: () => dlg('Nuovo budget', () => [{ n: 'c', l: 'Categoria', list: 'cats', req: 1 }, { n: 'b', l: 'Importo (€)', t: 'number', req: 1 }], { c: '', b: '' },
     d => { S.cfg.bud[d.c] = +d.b; nuovaCat(d.c); save(); }),
-  conto: e => { const c = S.cfg.conti.find(x => x.n === e.dataset.n); dlg(c.l, () => [{ n: 'iniz', l: 'Saldo iniziale (€)', t: 'number' }, { n: 'dal', l: 'Vale dal (AAAA-MM-GG, vuoto = sempre)' }], { iniz: c.iniz, dal: c.dal || '' },
-    d => { c.iniz = +d.iniz || 0; c.dal = d.dal || null; save(); }); },
+  conto: e => { const c = S.cfg.conti.find(x => x.n === e.dataset.n); dlg(c.l, () => [{ n: 'iniz', l: 'Saldo iniziale (€)', t: 'number' }, { n: 'dal', l: 'Vale dal (AAAA-MM-GG, vuoto = sempre)' }, { n: 'val', l: 'Valore di mercato oggi (€, solo investimenti, vuoto = nessuno)', t: 'number' }], { iniz: c.iniz, dal: c.dal || '', val: c.val ?? '' },
+    d => { c.iniz = +d.iniz || 0; c.dal = d.dal || null; if (d.val === '') delete c.val; else c.val = +d.val; save(); }); },
   reg: e => regForm(+e.dataset.i), regnew: () => regForm(),
   carta: e => cartaForm(e.dataset.k), cartanew: () => cartaForm(),
   coll: () => dlg('Collega foglio', () => [{ n: 'url', l: 'URL Apps Script (…/exec)' }, { n: 'key', l: 'Chiave', t: 'password' }], { url: S.cfg.url, key: S.cfg.key },
