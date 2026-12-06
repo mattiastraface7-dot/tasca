@@ -1,5 +1,5 @@
 // Rete prima, cache come ripiego: l'app si apre anche senza connessione.
-const C = 'tasca-4';
+const C = 'tasca-5';
 const F = ['./', 'index.html', 'calc.js', 'manifest.webmanifest', 'icon.svg', 'fonts/inter.woff2', 'fonts/spacegrotesk.woff2'];
 addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F))));
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x))))));
