@@ -98,7 +98,7 @@ if (!S.cfg.reg.length && !S.cfg.regInit) {
     ['netflix|spotify|claude|anthropic|apple.com', 'Abbonamenti'], ['bar|caff|ristorante|pizz|sushi|gelat|mcdonald|burger|osteria', 'Bar, Caffè, ristorante'], ['farmacia|tigot', 'Salute'], ['amazon|aliexpress', 'elettronica e accessori']];
   localStorage[KEY] = JSON.stringify(S);
 }
-let ui = { sel: null, det: null, per: 1, n: 15, tab: 'home', mese: new Date().toISOString().slice(0, 7), conto: '' };
+let ui = { sel: null, det: null, per: 1, n: 15, tab: 'home', mese: new Date().toISOString().slice(0, 7), fl: new Date().toISOString().slice(0, 7), conto: '' };
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -350,12 +350,13 @@ function movConto(n) {
   return `<div class="card"><div class="ch"><span class="h">Movimenti</span><span class="mu">${l.length}</span></div>${h || vuoto('Nessun movimento')}${l.length > ui.n ? '<button class="btn" data-a="piu" style="margin-top:12px">Mostra altri</button>' : ''}${ui.n > 15 ? '<button class="btn" data-a="meno" style="margin-top:12px">Mostra meno</button>' : ''}</div>`;
 }
 
-// Flusso di cassa del conto nel periodo scelto, e quota delle spese totali passata da questo conto.
+// Flusso di cassa del conto nel mese o nell'anno scelto (ui.fl = 'AAAA-MM' o 'AAAA'), e quota delle spese totali passata da questo conto.
 function flussoCard(n) {
-  const g = PER[ui.per][1], da = g ? new Date(Date.now() - g * 864e5).toISOString().slice(0, 10) : '', cs = S.cfg.conti;
-  const F = Calc.flusso(S.m, n, da, cs.find(x => x.n === n).dal || '');
-  const tot = cs.reduce((t, c) => t - Calc.flusso(S.m, c.n, da, c.dal || '').uscite, 0), mie = -F.uscite, q = tot ? mie / tot * 100 : 0, fl = F.entrate + F.uscite;
-  return `<div class="card"><div class="ch"><span class="h">Flusso di cassa</span><span class="mu">${PER[ui.per][2]}</span></div>
+  const an = ui.fl.length === 4, cs = S.cfg.conti, F = Calc.flusso(S.m, n, ui.fl, cs.find(x => x.n === n).dal || '');
+  const tot = cs.reduce((t, c) => t + Math.abs(Calc.flusso(S.m, c.n, ui.fl, c.dal || '').uscite), 0), mie = Math.abs(F.uscite), q = tot ? mie / tot * 100 : 0, fl = F.entrate + F.uscite;
+  return `<div class="card"><div class="ch"><span class="h">Flusso di cassa</span></div>
+  <div class="chips" role="group" aria-label="Periodo del flusso"><button class="chip ${an ? '' : 'on'}" data-a="flt" data-k="m">Mese</button><button class="chip ${an ? 'on' : ''}" data-a="flt" data-k="a">Anno</button></div>
+  <div class="mese"><button class="ibtn" data-a="flm" data-k="-1" aria-label="Periodo precedente">${svg(IC.back)}</button><span class="h">${an ? ui.fl : mesi(ui.fl)}</span><button class="ibtn" data-a="flm" data-k="1" aria-label="Periodo successivo">${svg(IC.next)}</button></div>
   <div class="big ${fl < 0 ? 'neg' : 'pos'}" style="margin-top:6px">${segnoE(fl)}</div><div class="mu">entrate meno uscite</div>
   <div class="sg"><div><div class="lbl">Entrate</div><b class="pos">+${eur(F.entrate)}</b></div><div><div class="lbl">Uscite</div><b class="neg">−${eur(mie)}</b></div></div>
   ${F.altri ? `<div class="mu" style="margin-top:10px">${segnoE(F.altri)} tra trasferimenti e risparmi (non contano nel flusso)</div>` : ''}
@@ -365,7 +366,7 @@ function flussoCard(n) {
 function contoDet(n) {
   if (n === 'PAC FINECO' && (S.cfg.etf || []).length) return fincoDet();
   const cs = S.cfg.conti, c = cs.find(x => x.n === n), sd = Calc.saldi(S.m, cs), st = Calc.storico(S.m, [c]);
-  let x = `<div class="card">${grafico(st, n === 'PAC FINECO' ? 'Versato' : 'Saldo', sd[n])}</div>` + flussoCard(n);
+  let x = `<div class="card">${grafico(st, n === 'PAC FINECO' ? 'Versato' : 'Saldo', sd[n])}</div>` + (n === 'PAC FINECO' ? '' : flussoCard(n));
   if (n === 'PAC FINECO') {
     const tot = cs.reduce((t, y) => t + val(y, sd), 0), dif = c.val == null ? 0 : c.val - sd[n];
     x += `<div class="card"><div class="ch"><span class="h">Valore di mercato</span></div>${c.val == null ? '<div class="mu">Non impostato. Inseriscilo in Altro › Conti per vedere guadagno o perdita.</div>'
@@ -529,6 +530,8 @@ const A = {
   liqed: () => dlg('Liquidità Fineco', () => [{ n: 'liq', l: 'Saldo disponibile trading (€)', t: 'number', req: 1 }], { liq: S.cfg.liq || 0 }, d => { S.cfg.liq = +d.liq; save(); }),
   nuovo: () => movForm(),
   mm: e => { ui.mese = shift(ui.mese, +e.dataset.k); render(); },
+  flm: e => { const k = +e.dataset.k; ui.fl = ui.fl.length === 4 ? String(+ui.fl + k) : shift(ui.fl, k); render(); },
+  flt: e => { const oggi = new Date().toISOString().slice(0, 7); ui.fl = e.dataset.k === 'a' ? ui.fl.slice(0, 4) : ui.fl.length === 4 ? (ui.fl === oggi.slice(0, 4) ? oggi : ui.fl + '-12') : ui.fl; render(); },
   fc: e => { ui.conto = e.value; render(); },
   edit: e => movForm(S.m.find(m => m.id === e.dataset.id)),
   pnew: () => pianForm(), pedit: e => pianForm(S.cfg.pian.find(p => p.id === e.dataset.id)),
