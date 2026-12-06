@@ -152,6 +152,12 @@ const nomeMov = m => m.tipo === 'TRASFERIMENTO' ? m.conto.split(' → ').map(nom
 const rigaMov = m => { const cs = catStyle(m.tipo === 'TRASFERIMENTO' ? 'Trasferimento' : m.cat);
   return `<div class="row" data-a="edit" data-id="${m.id}"><div class="ico ${cs.k}">${svg(cs.i)}</div><div class="c"><b>${esc(m.desc || m.cat || m.tipo)}</b><small>${esc(m.cat)}${m.cat ? ' · ' : ''}${esc(nomeMov(m))}</small></div><div class="a"><b class="${classe(m)}">${segno(m)}${eur(m.amt)}</b><small>${m.t.slice(11, 16)}</small></div></div>`; };
 
+function hero(sd) {
+  const cs = S.cfg.conti, { ini, fine, b0, fin, Y, d } = curva(Calc.storico(S.m, cs), 30), { delta, pct } = variaz(b0, fin);
+  return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div class="lbl">Patrimonio totale</div><div class="big" style="margin-top:6px">${eur(cs.reduce((t, c) => t + (c.val ?? sd[c.n]), 0))}</div></div>${pct ? `<span class="pill ${delta >= 0 ? 'pos' : 'neg'}">${delta >= 0 ? '+' : '−'}${pct}</span>` : ''}</div>
+  <div class="mu" style="margin-top:4px">${segnoE(delta)} nell'ultimo mese</div>
+  <div class="plot" style="height:84px;margin:14px 6px 0 6px">${linea(d, 2)}<span class="dot" style="left:100%;top:${Y(fin)}%"></span></div><div class="xl" style="margin:8px 6px 0 6px"><span>${dm(ini)}</span><span>oggi</span></div>`;
+}
 function home() {
   const sd = Calc.saldi(S.m, S.cfg.conti), mm = S.m.filter(m => m.t.startsWith(ui.mese));
   const sp = sum(mm.filter(m => m.tipo === 'SPESE')), en = sum(mm.filter(m => m.tipo === 'REDDITO'));
@@ -160,9 +166,9 @@ function home() {
   const max = top[0] ? top[0][1] : 1, rec = [...S.m].sort((a, b) => b.t.localeCompare(a.t)).slice(0, 4);
   const val = c => c.val ?? sd[c.n];
   return `<header class="top"><svg width="40" height="40" viewBox="0 0 64 64" role="img" aria-label="Tasca" style="stroke:none"><rect width="64" height="64" rx="16" fill="#0E5A58"/><circle cx="32" cy="20" r="8" fill="#E2A32E"/><path d="M16 27h32a3 3 0 0 1 3 3v8c0 8.3-6.7 15-15 15h-8c-8.3 0-15-6.7-15-15v-8a3 3 0 0 1 3-3z" fill="#0E5A58" stroke="#E2A32E" stroke-width="3.5" stroke-linejoin="round"/><path d="M21 34h22" stroke="#E2A32E" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 5"/></svg><h1>Tasca</h1><button class="ibtn" data-a="sync" aria-label="Sincronizza">${svg(IC.sync)}</button></header>
-  <div class="mu" style="margin:0 4px 14px">${S.err ? `<span class="neg">Sincronizzazione fallita · vedi Altro</span>` : S.sync ? 'Aggiornato ' + esc(S.sync) : 'Non ancora sincronizzato'}</div>
+  <div class="mu" style="margin:0 4px 14px">${new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase())} · ${S.err ? `<span class="neg">sincronizzazione fallita (vedi Altro)</span>` : S.sync ? 'aggiornato alle ' + esc(S.sync.split(', ')[1]?.slice(0, 5) || S.sync) : 'non ancora sincronizzato'}</div>
   <div class="grid"><div>
-  <div class="card go" data-a="pat"><div class="ch"><span class="lbl">Patrimonio totale</span>${svg(IC.next, 20)}</div><div class="big" style="margin-top:2px">${eur(S.cfg.conti.reduce((t, c) => t + val(c), 0))}</div></div>
+  <div class="card go" data-a="pat" style="display:block">${hero(sd)}</div>
   <div class="ch" style="padding:0 4px"><span class="h">Conti</span></div>
   <div class="duo">${S.cfg.conti.map(c => { const cs = contoStyle(c.n); return `<div class="card go" data-a="det" data-n="${esc(c.n)}"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div><div class="mu">${esc(c.l)}</div><div style="font-size:18px;font-weight:700;letter-spacing:-.01em;margin-top:2px">${eur(val(c))}</div>${c.val == null ? '' : `<div class="${c.val >= sd[c.n] ? 'pos' : 'neg'}" style="font-size:13px;margin-top:2px">versato ${eur(sd[c.n])} · ${c.val >= sd[c.n] ? '+' : ''}${eur(c.val - sd[c.n])}</div>`}</div></div>`; }).join('')}</div>
   </div><div>
@@ -174,6 +180,7 @@ function home() {
   ${due().length ? `<div class="card"><div class="ch"><span class="h">Da registrare</span></div>${due().map(pianRiga).join('')}</div>` : ''}`;
 }
 
+const sez = n => `<header class="top"><button class="ibtn" data-a="tab" data-t="${ui.prev && ui.prev !== ui.tab ? ui.prev : 'home'}" aria-label="Indietro">${svg(IC.back)}</button><h1>${n}</h1></header>`;
 function movimenti() {
   const l = S.m.filter(m => m.t.startsWith(ui.mese) && (!ui.conto || m.conto.includes(ui.conto))).sort((a, b) => b.t.localeCompare(a.t));
   let g = '', h = '', aperto = 0;
@@ -183,14 +190,14 @@ function movimenti() {
     h += rigaMov(m);
   }
   if (aperto) h += '</div>';
-  return `<header class="top"><h1>Movimenti</h1></header>${meseNav()}
+  return `${sez("Movimenti")}${meseNav()}
   <select data-a="fc">${[['', 'Tutti i conti'], ...S.cfg.conti.map(c => [c.n, c.l])].map(([v, t]) => `<option value="${esc(v)}" ${v === ui.conto ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>${h || vuoto('Nessun movimento in questo mese')}`;
 }
 
 function budget() {
   const by = spesaPer(S.m.filter(m => m.t.startsWith(ui.mese)));
   const cats = [...new Set([...Object.keys(S.cfg.bud), ...Object.keys(by)])];
-  return `<header class="top"><h1>Budget</h1></header>${meseNav()}${cats.map(c => {
+  return `${sez("Budget")}${meseNav()}${cats.map(c => {
     const b = S.cfg.bud[c], s = by[c] || 0, cs = catStyle(c);
     return `<div class="card" data-a="bud" data-c="${esc(c)}" style="cursor:pointer"><div class="row" style="min-height:44px;cursor:pointer"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div class="c"><b>${esc(c)}</b></div><div class="a"><b class="${b && s > b ? 'neg' : ''}">${eur(s)}</b>${b ? `<small> / ${eur(b)}</small>` : ''}</div></div>${b ? `<div class="trk"><div class="fill ${s > b ? 'over' : 'ac'}" style="width:${Math.min(100, s / b * 100)}%"></div></div>` : '<small>Tocca per impostare un budget</small>'}</div>`;
   }).join('') || vuoto('Nessuna spesa in questo mese', IC.pie)}
@@ -203,7 +210,7 @@ const due = () => {
 };
 const pianRiga = p => { const cs = catStyle(p.cat); return `<div class="row" style="cursor:default"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div class="c"><b>${esc(p.nome)}</b><small>giorno ${p.g} · ${esc(nomeConto(p.conto))}</small></div><div class="a"><b class="${p.tipo === 'REDDITO' ? 'pos' : 'neg'}">${eur(p.amt)}</b><br><button class="btn p" style="min-height:36px;margin:4px 0 0;padding:0 12px" data-a="pagato" data-id="${p.id}">Registra</button></div></div>`; };
 function pianificati() {
-  return `<header class="top"><h1>Pianificati</h1></header><p class="mu" style="margin:0 4px 14px">Pagamenti ricorrenti mensili: arrivano in “Da registrare” dal giorno indicato.</p>
+  return `${sez("Pianificati")}<p class="mu" style="margin:0 4px 14px">Pagamenti ricorrenti mensili: arrivano in “Da registrare” dal giorno indicato.</p>
   <div class="card" style="padding:4px 16px">${S.cfg.pian.map(p => { const cs = catStyle(p.cat); return `<div class="row" data-a="pedit" data-id="${p.id}"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div class="c"><b>${esc(p.nome)}</b><small>ogni ${p.g} · ${esc(p.cat)} · ${esc(nomeConto(p.conto))}</small></div><b class="a ${p.tipo === 'REDDITO' ? 'pos' : 'neg'}">${eur(p.amt)}</b></div>`; }).join('') || vuoto('Nessun pagamento pianificato', IC.cal)}</div>
   <button class="btn p" data-a="pnew">+ Nuovo</button>
   ${due().length ? `<h2>Da registrare</h2><div class="card" style="padding:4px 16px">${due().map(pianRiga).join('')}</div>` : ''}`;
@@ -212,6 +219,7 @@ function pianificati() {
 function altro() {
   const c = S.cfg;
   return `<header class="top"><h1>Altro</h1></header>
+  <div class="card" style="padding:4px 16px">${[['mov', IC.list, 'Movimenti', 'Tutti i movimenti per mese'], ['bud', IC.pie, 'Budget', 'Spese contro budget'], ['pian', IC.cal, 'Pianificati', 'Pagamenti ricorrenti']].map(([t, i, n, s]) => `<div class="row" data-a="tab" data-t="${t}"><div class="ico s k-alt">${svg(i, 20)}</div><div class="c"><b>${n}</b><small>${s}</small></div>${svg(IC.next, 18)}</div>`).join('')}</div>
   <h2>Backup su foglio Google</h2><div class="card"><div>${c.url ? 'Collegato' : 'Non collegato'} · <span class="mu">ultima sincronizzazione: ${esc(S.sync || 'mai')}</span></div>${S.err ? `<div class="err">${svg(IC.warn, 20)}<span>Sincronizzazione fallita: ${esc(S.err)}</span></div>` : ''}
   <button class="btn p" data-a="sync">Sincronizza ora</button><button class="btn" data-a="coll">Collega foglio</button><button class="btn" data-a="conf">Confronta con il foglio</button></div>${confrontoCard()}
   <h2>Conti</h2><div class="card" style="padding:4px 16px">${c.conti.map(x => { const cs = contoStyle(x.n); return `<div class="row" data-a="conto" data-n="${esc(x.n)}"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div class="c"><b>${esc(x.l)}</b><small>iniziale ${eur(x.iniz)}${x.dal ? ' dal ' + x.dal : ''}</small></div></div>`; }).join('')}</div>
@@ -233,9 +241,9 @@ const hdr = (t, s) => `<header class="top"><button class="ibtn" data-a="back" ar
 const segnoE = d => (d < 0 ? '−' : '+') + eur(Math.abs(d));
 const val = (c, sd) => c.val ?? sd[c.n];
 
-// Scheda saldo con variazione, periodo e grafico a gradini del saldo reale (st = Calc.storico).
-function grafico(st, titolo, bal) {
-  const [, g, testo] = PER[ui.per], fine = Date.now(), p = st.pts.map(([t, b]) => [new Date(t).getTime(), b]);
+// Punti del saldo nel periodo (g giorni, 0 = da sempre): scalati 0-100 per il grafico a gradini.
+function curva(st, g) {
+  const fine = Date.now(), p = st.pts.map(([t, b]) => [new Date(t).getTime(), b]);
   const ini = g ? fine - g * 864e5 : (p.length ? Math.min(p[0][0], fine - 864e5) : fine - 30 * 864e5);
   let b0 = st.start; for (const [t, b] of p) if (t <= ini) b0 = b;
   const q = [[ini, b0], ...p.filter(([t]) => t > ini && t <= fine)], fin = q[q.length - 1][1];
@@ -243,12 +251,20 @@ function grafico(st, titolo, bal) {
   const v = q.map(x => x[1]), hi0 = Math.max(...v), lo0 = Math.min(...v), pad = (hi0 - lo0) * .08 || Math.max(Math.abs(hi0) * .02, 1), hi = hi0 + pad, lo = lo0 >= 0 ? Math.max(0, lo0 - pad) : lo0 - pad;
   const X = t => (t - ini) / (fine - ini) * 100, Y = b => (hi - b) / (hi - lo) * 100;
   let d = `M${X(q[0][0])} ${Y(q[0][1])}`; for (const [t, b] of q.slice(1)) d += `H${X(t).toFixed(2)}V${Y(b).toFixed(2)}`;
-  const delta = fin - b0, pct = Math.abs(b0) >= 50 ? Math.abs(delta / b0 * 100).toFixed(1).replace('.', ',') + '%' : '';
+  return { ini, fine, b0, fin, hi, lo, X, Y, d };
+}
+const linea = (d, sw) => `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${d}V100H0Z" fill="var(--ac)" opacity=".12" stroke="none"/><path d="${d}" fill="none" stroke="var(--ac)" stroke-width="${sw}" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+const variaz = (b0, fin) => { const delta = fin - b0; return { delta, pct: Math.abs(b0) >= 50 ? Math.abs(delta / b0 * 100).toFixed(1).replace('.', ',') + '%' : '' }; };
+
+// Scheda saldo con variazione, periodo e grafico a gradini del saldo reale (st = Calc.storico).
+function grafico(st, titolo, bal) {
+  const testo = PER[ui.per][2], { ini, fine, b0, fin, hi, lo, Y, d } = curva(st, PER[ui.per][1]);
+  const { delta, pct } = variaz(b0, fin);
   return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div class="lbl">${titolo}</div><div class="big" style="margin-top:6px">${eur(bal ?? fin)}</div></div>${pct ? `<span class="pill ${delta >= 0 ? 'pos' : 'neg'}">${delta >= 0 ? '+' : '−'}${pct}</span>` : ''}</div>
   <div class="mu" style="margin-top:4px">${segnoE(delta)} ${testo}</div>
   <div class="chips" role="group" aria-label="Periodo">${PER.map(([l], i) => `<button class="chip ${i === ui.per ? 'on' : ''}" data-a="per" data-i="${i}">${l}</button>`).join('')}</div>
   <div class="plot"><div class="yl" style="top:0">${eur0(hi)}</div><div class="yl" style="top:50%">${eur0((hi + lo) / 2)}</div><div class="yl" style="top:100%">${eur0(lo)}</div>
-  <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${d}V100H0Z" fill="var(--ac)" opacity=".12" stroke="none"/><path d="${d}" fill="none" stroke="var(--ac)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>
+  ${linea(d, 2.5)}
   <span class="dot" style="left:100%;top:${Y(fin)}%"></span></div>
   <div class="xl">${[0, 1, 2, 3, 4].map(i => `<span>${dm(ini + (fine - ini) * i / 4)}</span>`).join('')}</div>`;
 }
@@ -359,11 +375,12 @@ async function confronta() {
   } catch (e) { alert('Confronto fallito: ' + e.message); }
 }
 
-const TABS = [['home', IC.home, 'Home'], ['mov', IC.list, 'Movimenti'], ['+'], ['bud', IC.pie, 'Budget'], ['pian', IC.cal, 'Pianificati'], ['altro', IC.more, 'Altro']];
+const TABS = [['home', IC.home, 'Home'], ['pat', IC.pie, 'Patrimonio'], ['+'], ['inv', IC.chart, 'Investimenti'], ['altro', IC.more, 'Altro']];
+const attivo = t => { const D = ui.det; return t === 'pat' ? D?.k === 'pat' : t === 'inv' ? D && (D.k === 'pac' || D.n === 'PAC FINECO') : D ? t === 'home' && !(D.k === 'pat' || D.k === 'pac' || D.n === 'PAC FINECO') : ui.tab === t; };
 function render() {
   $('#v').innerHTML = ui.det ? det() : { home, mov: movimenti, bud: budget, pian: pianificati, altro }[ui.tab]();
   $('#nav').innerHTML = TABS.map(([t, i, l]) => t === '+' ? `<button class="fab" data-a="nuovo" aria-label="Nuovo movimento">${svg(IC.plus, 28)}</button>`
-    : `<button class="tab ${ui.tab === t ? 'on' : ''}" data-a="tab" data-t="${t}" ${ui.tab === t ? 'aria-current="page"' : ''}>${svg(i, 24)}<span>${l}</span></button>`).join('');
+    : `<button class="tab ${attivo(t) ? 'on' : ''}" data-a="${t === 'pat' || t === 'inv' ? t : 'tab'}" data-t="${t}" ${attivo(t) ? 'aria-current="page"' : ''}>${svg(i, 24)}<span>${l}</span></button>`).join('');
   $('#cats').innerHTML = S.cfg.cat.map(c => `<option value="${esc(c)}">`).join('');
 }
 
@@ -416,7 +433,8 @@ function pianForm(p) {
 
 // ---------- azioni ----------
 const A = {
-  tab: e => { ui.tab = e.dataset.t; ui.det = null; render(); scrollTo(0, 0); },
+  tab: e => { if (ui.tab !== e.dataset.t) ui.prev = ui.tab; ui.tab = e.dataset.t; ui.det = null; render(); scrollTo(0, 0); },
+  inv: () => vai({ k: 'conto', n: 'PAC FINECO' }),
   det: e => vai({ k: 'conto', n: e.dataset.n }), pat: () => vai({ k: 'pat' }), pac: () => vai({ k: 'pac' }),
   back: () => vai(ui.det.k === 'pac' ? { k: 'conto', n: 'PAC FINECO' } : null),
   per: e => { ui.per = +e.dataset.i; render(); }, piu: () => { ui.n += 15; render(); }, meno: () => { ui.n = 15; render(); },
