@@ -56,6 +56,16 @@ dialog label{display:block;margin:10px 0;font-size:13px;color:var(--mu)}dialog l
 .bt{display:flex;flex-direction:row-reverse;gap:8px;margin-top:16px}.bt button{flex:1;min-height:48px;border-radius:14px;border:0;background:var(--s2);color:var(--tx);font-weight:600}.bt .p{background:var(--ac);color:var(--acx)}
 .btn{min-height:44px;padding:0 16px;border-radius:14px;border:0;background:var(--s2);color:var(--tx);font-weight:600;margin:6px 8px 0 0}.btn.p{background:var(--ac);color:var(--acx)}
 .vuoto{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:28px 12px;color:var(--mu)}
+.plot{position:relative;height:150px;margin:6px 6px 0 44px}.plot>svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+.yl{position:absolute;left:-44px;width:38px;text-align:right;transform:translateY(-50%);font-size:12px;color:var(--mu)}
+.xl{display:flex;justify-content:space-between;margin:8px 6px 0 44px;font-size:12px;color:var(--mu)}
+.dot{position:absolute;width:12px;height:12px;border-radius:50%;background:var(--ac);border:2px solid var(--s1);transform:translate(-50%,-50%)}
+.chips{display:flex;gap:2px;padding:4px;border-radius:16px;background:var(--s2);margin:16px 0 14px}.chip{flex:1;min-height:36px;border:0;border-radius:12px;background:none;font-weight:600;font-size:13px;color:var(--mu)}.chip.on{background:var(--s1);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.note{font-size:13px;color:var(--mu);line-height:1.45}
+.bars{display:flex;align-items:flex-end;gap:4px;height:170px}.bars>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;height:100%}.bars i{display:block;width:100%;border-radius:8px 8px 3px 3px;background:var(--ac)}.bars span{font-size:11px;color:var(--mu);white-space:nowrap}
+.sg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.sg>div{background:var(--s2);border-radius:16px;padding:12px 14px}.sg b{display:block;font-size:19px;margin-top:4px}
+.go{cursor:pointer}
+@media(min-width:900px){main,nav .in{max-width:1040px}}
 .err{display:flex;gap:10px;align-items:flex-start;background:var(--s2);border-radius:14px;padding:12px;margin-top:10px;color:var(--sp);font-size:13px}
 </style>
 </head>
@@ -88,7 +98,7 @@ if (!S.cfg.reg.length && !S.cfg.regInit) {
     ['netflix|spotify|claude|anthropic|apple.com', 'Abbonamenti'], ['bar|caff|ristorante|pizz|sushi|gelat|mcdonald|burger|osteria', 'Bar, Caffè, ristorante'], ['farmacia|tigot', 'Salute'], ['amazon|aliexpress', 'elettronica e accessori']];
   localStorage[KEY] = JSON.stringify(S);
 }
-let ui = { tab: 'home', mese: new Date().toISOString().slice(0, 7), conto: '' };
+let ui = { det: null, per: 1, n: 15, tab: 'home', mese: new Date().toISOString().slice(0, 7), conto: '' };
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -152,9 +162,9 @@ function home() {
   return `<header class="top"><svg width="40" height="40" viewBox="0 0 64 64" role="img" aria-label="Tasca" style="stroke:none"><rect width="64" height="64" rx="16" fill="#0E5A58"/><circle cx="32" cy="20" r="8" fill="#E2A32E"/><path d="M16 27h32a3 3 0 0 1 3 3v8c0 8.3-6.7 15-15 15h-8c-8.3 0-15-6.7-15-15v-8a3 3 0 0 1 3-3z" fill="#0E5A58" stroke="#E2A32E" stroke-width="3.5" stroke-linejoin="round"/><path d="M21 34h22" stroke="#E2A32E" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 5"/></svg><h1>Tasca</h1><button class="ibtn" data-a="sync" aria-label="Sincronizza">${svg(IC.sync)}</button></header>
   <div class="mu" style="margin:0 4px 14px">${S.err ? `<span class="neg">Sincronizzazione fallita · vedi Altro</span>` : S.sync ? 'Aggiornato ' + esc(S.sync) : 'Non ancora sincronizzato'}</div>
   <div class="grid"><div>
-  <div class="card"><div class="lbl">Patrimonio totale</div><div class="big" style="margin-top:6px">${eur(S.cfg.conti.reduce((t, c) => t + val(c), 0))}</div></div>
+  <div class="card go" data-a="pat"><div class="ch"><span class="lbl">Patrimonio totale</span>${svg(IC.next, 20)}</div><div class="big" style="margin-top:2px">${eur(S.cfg.conti.reduce((t, c) => t + val(c), 0))}</div></div>
   <div class="ch" style="padding:0 4px"><span class="h">Conti</span></div>
-  <div class="duo">${S.cfg.conti.map(c => { const cs = contoStyle(c.n); return `<div class="card"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div><div class="mu">${esc(c.l)}</div><div style="font-size:18px;font-weight:700;letter-spacing:-.01em;margin-top:2px">${eur(val(c))}</div>${c.val == null ? '' : `<div class="${c.val >= sd[c.n] ? 'pos' : 'neg'}" style="font-size:13px;margin-top:2px">versato ${eur(sd[c.n])} · ${c.val >= sd[c.n] ? '+' : ''}${eur(c.val - sd[c.n])}</div>`}</div></div>`; }).join('')}</div>
+  <div class="duo">${S.cfg.conti.map(c => { const cs = contoStyle(c.n); return `<div class="card go" data-a="det" data-n="${esc(c.n)}"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div><div class="mu">${esc(c.l)}</div><div style="font-size:18px;font-weight:700;letter-spacing:-.01em;margin-top:2px">${eur(val(c))}</div>${c.val == null ? '' : `<div class="${c.val >= sd[c.n] ? 'pos' : 'neg'}" style="font-size:13px;margin-top:2px">versato ${eur(sd[c.n])} · ${c.val >= sd[c.n] ? '+' : ''}${eur(c.val - sd[c.n])}</div>`}</div></div>`; }).join('')}</div>
   </div><div>
   <div class="card"><div class="ch"><span class="h">Spese</span></div>${meseNav()}
     <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:14px"><span class="neg" style="font-size:26px;font-weight:700;letter-spacing:-.02em">${eur(sp)}</span><span class="mu">entrate ${eur(en)}</span></div>
@@ -203,7 +213,7 @@ function altro() {
   const c = S.cfg;
   return `<header class="top"><h1>Altro</h1></header>
   <h2>Backup su foglio Google</h2><div class="card"><div>${c.url ? 'Collegato' : 'Non collegato'} · <span class="mu">ultima sincronizzazione: ${esc(S.sync || 'mai')}</span></div>${S.err ? `<div class="err">${svg(IC.warn, 20)}<span>Sincronizzazione fallita: ${esc(S.err)}</span></div>` : ''}
-  <button class="btn p" data-a="sync">Sincronizza ora</button><button class="btn" data-a="coll">Collega foglio</button></div>
+  <button class="btn p" data-a="sync">Sincronizza ora</button><button class="btn" data-a="coll">Collega foglio</button><button class="btn" data-a="conf">Confronta con il foglio</button></div>${confrontoCard()}
   <h2>Conti</h2><div class="card" style="padding:4px 16px">${c.conti.map(x => { const cs = contoStyle(x.n); return `<div class="row" data-a="conto" data-n="${esc(x.n)}"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div class="c"><b>${esc(x.l)}</b><small>iniziale ${eur(x.iniz)}${x.dal ? ' dal ' + x.dal : ''}</small></div></div>`; }).join('')}</div>
   <h2>Regole automatiche</h2><div class="card"><small>Se la descrizione contiene la parola → categoria (valgono per i pagamenti Apple Pay e PayPal).</small>
   ${c.reg.map((r, i) => `<div class="r" data-a="reg" data-i="${i}"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}<button class="btn" data-a="regnew">+ Regola</button></div>
@@ -211,9 +221,147 @@ function altro() {
   <h2>Dati</h2><button class="btn" data-a="exp">Esporta JSON</button><button class="btn" data-a="imp">Importa JSON</button>`;
 }
 
+
+// ---------- pagine di dettaglio ----------
+const PER = [['1M', 30, "nell'ultimo mese"], ['3M', 91, 'negli ultimi 3 mesi'], ['6M', 182, 'negli ultimi 6 mesi'], ['1A', 365, "nell'ultimo anno"], ['Tutto', 0, "dall'inizio"]];
+const COL = { 'Conto intesa': '#0E7C74', 'Revolut': '#6B5BD6', 'Deposito Trade Rep': '#4E6A8A', 'PAC FINECO': '#2F6FDB', 'Contanti': '#B7791F' };
+const SUB = { 'Conto intesa': 'Conto corrente', 'Revolut': 'Conto', 'Deposito Trade Rep': 'Conto deposito', 'PAC FINECO': 'Investimenti', 'Contanti': 'In tasca' };
+const eur0 = n => (+n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+const dm = ms => new Date(ms).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+const mbreve = m => new Date(m + '-15').toLocaleDateString('it-IT', { month: 'short' });
+const hdr = (t, s) => `<header class="top"><button class="ibtn" data-a="back" aria-label="Indietro">${svg(IC.back)}</button><div style="flex:1;min-width:0"><div class="h" style="font-size:20px">${esc(t)}</div><div class="mu">${esc(s)}</div></div></header>`;
+const segnoE = d => (d < 0 ? '−' : '+') + eur(Math.abs(d));
+const val = (c, sd) => c.val ?? sd[c.n];
+
+// Scheda saldo con variazione, periodo e grafico a gradini del saldo reale (st = Calc.storico).
+function grafico(st, titolo, bal) {
+  const [, g, testo] = PER[ui.per], fine = Date.now(), p = st.pts.map(([t, b]) => [new Date(t).getTime(), b]);
+  const ini = g ? fine - g * 864e5 : (p.length ? Math.min(p[0][0], fine - 864e5) : fine - 30 * 864e5);
+  let b0 = st.start; for (const [t, b] of p) if (t <= ini) b0 = b;
+  const q = [[ini, b0], ...p.filter(([t]) => t > ini && t <= fine)], fin = q[q.length - 1][1];
+  q.push([fine, fin]);
+  const v = q.map(x => x[1]), hi0 = Math.max(...v), lo0 = Math.min(...v), pad = (hi0 - lo0) * .08 || Math.max(Math.abs(hi0) * .02, 1), hi = hi0 + pad, lo = lo0 >= 0 ? Math.max(0, lo0 - pad) : lo0 - pad;
+  const X = t => (t - ini) / (fine - ini) * 100, Y = b => (hi - b) / (hi - lo) * 100;
+  let d = `M${X(q[0][0])} ${Y(q[0][1])}`; for (const [t, b] of q.slice(1)) d += `H${X(t).toFixed(2)}V${Y(b).toFixed(2)}`;
+  const delta = fin - b0, pct = Math.abs(b0) >= 50 ? Math.abs(delta / b0 * 100).toFixed(1).replace('.', ',') + '%' : '';
+  return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div class="lbl">${titolo}</div><div class="big" style="margin-top:6px">${eur(bal ?? fin)}</div></div>${pct ? `<span class="pill ${delta >= 0 ? 'pos' : 'neg'}">${delta >= 0 ? '+' : '−'}${pct}</span>` : ''}</div>
+  <div class="mu" style="margin-top:4px">${segnoE(delta)} ${testo}</div>
+  <div class="chips" role="group" aria-label="Periodo">${PER.map(([l], i) => `<button class="chip ${i === ui.per ? 'on' : ''}" data-a="per" data-i="${i}">${l}</button>`).join('')}</div>
+  <div class="plot"><div class="yl" style="top:0">${eur0(hi)}</div><div class="yl" style="top:50%">${eur0((hi + lo) / 2)}</div><div class="yl" style="top:100%">${eur0(lo)}</div>
+  <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${d}V100H0Z" fill="var(--ac)" opacity=".12" stroke="none"/><path d="${d}" fill="none" stroke="var(--ac)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>
+  <span class="dot" style="left:100%;top:${Y(fin)}%"></span></div>
+  <div class="xl">${[0, 1, 2, 3, 4].map(i => `<span>${dm(ini + (fine - ini) * i / 4)}</span>`).join('')}</div>`;
+}
+// Istogramma: it = [[etichetta, valore]], fmt = come scrivere il valore sopra la barra.
+const barre = (it, fmt) => { const mx = Math.max(...it.map(x => x[1]), 1e-9);
+  return `<div class="bars">${it.map(([, v]) => `<div><span>${v ? fmt(v) : ''}</span><i style="height:${Math.max(v / mx * 70, 2)}%"></i></div>`).join('')}</div><div class="bars" style="height:auto;margin-top:6px">${it.map(([l]) => `<div><span>${l}</span></div>`).join('')}</div>`; };
+const k = v => v >= 1000 ? (v / 1000).toFixed(1).replace('.', ',') + 'k' : String(Math.round(v));
+const rigaDet = (m, d) => { const cs = catStyle(m.tipo === 'TRASFERIMENTO' ? 'Trasferimento' : m.cat);
+  return `<div class="row" data-a="edit" data-id="${m.id}"><div class="ico ${cs.k}">${svg(cs.i)}</div><div class="c"><b>${esc(m.desc || m.cat || m.tipo)}</b><small>${esc(m.cat)}${m.cat ? ' · ' : ''}${esc(nomeMov(m))}</small></div><div class="a"><b class="${d < 0 ? 'neg' : 'pos'}">${segnoE(d)}</b><small>${m.t.slice(11, 16)}</small></div></div>`; };
+
+function movConto(n) {
+  const c = S.cfg.conti.find(x => x.n === n), dal = c.dal || '';
+  const l = S.m.map(m => [m, (Calc.effetti(m).find(e => e[0] === n) || [])[1]]).filter(([m, d]) => d != null && m.t.slice(0, 10) >= dal).sort((a, b) => b[0].t.localeCompare(a[0].t));
+  let g = '', h = '';
+  for (const [m, d] of l.slice(0, ui.n)) {
+    const day = m.t.slice(0, 10);
+    if (day !== g) { g = day; h += `<div class="lbl" style="padding:16px 2px 4px">${new Date(day).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}</div>`; }
+    h += rigaDet(m, d);
+  }
+  return `<div class="card"><div class="ch"><span class="h">Movimenti</span><span class="mu">${l.length}</span></div>${h || vuoto('Nessun movimento')}${l.length > ui.n ? '<button class="btn" data-a="piu" style="margin-top:12px">Mostra altri</button>' : ''}${ui.n > 15 ? '<button class="btn" data-a="meno" style="margin-top:12px">Mostra meno</button>' : ''}</div>`;
+}
+
+function contoDet(n) {
+  const cs = S.cfg.conti, c = cs.find(x => x.n === n), sd = Calc.saldi(S.m, cs), st = Calc.storico(S.m, [c]);
+  let x = `<div class="card">${grafico(st, n === 'PAC FINECO' ? 'Versato' : 'Saldo', sd[n])}</div>`;
+  if (n === 'PAC FINECO') {
+    const tot = cs.reduce((t, y) => t + val(y, sd), 0), dif = c.val == null ? 0 : c.val - sd[n];
+    x += `<div class="card"><div class="ch"><span class="h">Valore di mercato</span></div>${c.val == null ? '<div class="mu">Non impostato. Inseriscilo in Altro › Conti per vedere guadagno o perdita.</div>'
+      : `<div class="sg"><div><div class="lbl">Valore</div><b>${eur(c.val)}</b></div><div><div class="lbl">Versato</div><b>${eur(sd[n])}</b></div><div><div class="lbl">Differenza</div><b class="${dif >= 0 ? 'pos' : 'neg'}">${segnoE(dif)}</b></div><div><div class="lbl">Sul patrimonio</div><b>${tot ? (c.val / tot * 100).toFixed(1).replace('.', ',') : 0}%</b></div></div>`}
+      <button class="btn p" data-a="pac" style="margin-top:12px;width:100%">Versamenti PAC e proiezione</button></div>`;
+  }
+  if (n === 'Deposito Trade Rep') {
+    const dep = S.m.filter(m => m.tipo === 'RISPARMI' && m.conto === n), isInt = m => /^interess/i.test(m.desc || ''), int = dep.filter(isInt), ver = dep.filter(m => !isInt(m)), pm = {};
+    int.forEach(m => pm[m.t.slice(0, 7)] = (pm[m.t.slice(0, 7)] || 0) + m.amt);
+    const mesi = Object.keys(pm).sort().slice(-6);
+    x += `<div class="card"><div class="ch"><span class="h">Versato e interessi</span></div><div class="sg"><div><div class="lbl">Versato</div><b>${eur(sum(ver))}</b><small>${ver.length} versament${ver.length === 1 ? 'o' : 'i'}</small></div><div><div class="lbl">Interessi</div><b class="pos">+${eur(sum(int))}</b><small>${int.length} accredit${int.length === 1 ? 'o' : 'i'}</small></div></div>
+      ${mesi.length ? `<div style="margin-top:18px"><div class="lbl" style="margin-bottom:8px">Interessi per mese</div><div style="height:140px;display:flex;flex-direction:column">${barre(mesi.map(m => [mbreve(m), pm[m]]), v => v.toFixed(2).replace('.', ','))}</div></div>` : ''}</div>`;
+  }
+  return hdr(c.l, SUB[n] || 'Conto') + `<div class="grid" style="margin-top:8px"><div>${x}</div><div>${movConto(n)}</div></div>`;
+}
+
+function pacPage() {
+  const cs = S.cfg.conti, c = cs.find(x => x.n === 'PAC FINECO'), sd = Calc.saldi(S.m, cs);
+  const v = S.m.filter(m => m.tipo === 'RISPARMI' && m.conto === c.n).sort((a, b) => b.t.localeCompare(a.t)), tot = sum(v), oggi = nowIso().slice(0, 7);
+  const ult = Array.from({ length: 12 }, (_, i) => shift(oggi, i - 11)), bars = ult.map(m => [mbreve(m), sum(v.filter(x => x.t.startsWith(m)))]);
+  const primo = v.length ? v[v.length - 1].t.slice(0, 7) : oggi, nm = (+oggi.slice(0, 4) - +primo.slice(0, 4)) * 12 + (+oggi.slice(5, 7) - +primo.slice(5, 7)) + 1, pm = tot / nm;
+  const P0 = val(c, sd), SC = [['Prudente', .03, 'var(--mu)'], ['Medio', .05, 'var(--ac)'], ['Ottimista', .07, 'var(--am)']];
+  const fv = (r, y) => { const i = r / 12, n = y * 12; return P0 * (1 + i) ** n + pm * (((1 + i) ** n - 1) / i); };
+  const mx = fv(.07, 15), line = r => Array.from({ length: 61 }, (_, i) => `${i ? 'L' : 'M'}${(i / 60 * 100).toFixed(2)} ${(100 - fv(r, i / 4) / mx * 100).toFixed(2)}`).join('');
+  return hdr('Versamenti PAC', 'Registro dal foglio Spese') + `<div class="grid" style="margin-top:8px"><div>
+  <div class="card"><div class="lbl">Versato in totale</div><div class="big" style="margin-top:6px">${eur(tot)}</div><div class="mu" style="margin-top:4px">${v.length} versamenti · media ${eur(pm)} al mese</div>
+    <div style="margin-top:18px;height:190px;display:flex;flex-direction:column">${barre(bars, k)}</div></div>
+  <div class="card"><div class="ch"><span class="h">Tutti i versamenti</span><span class="mu">${v.length}</span></div>${v.map(m => `<div class="row" data-a="edit" data-id="${m.id}"><div class="ico s k-ent">${svg(IC.down, 20)}</div><div class="c"><b>PAC Fineco</b><small>${new Date(m.t.slice(0, 10)).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}</small></div><b class="pos">${eur(m.amt)}</b></div>`).join('') || vuoto('Nessun versamento')}</div>
+  </div><div>
+  <div class="card"><div class="ch"><span class="h">Proiezione a 15 anni</span><span class="mu">illustrativa</span></div><div class="mu" style="margin-bottom:14px">Parte da ${eur(P0)} e aggiunge ${eur(pm)} al mese.</div>
+    <div class="plot" style="height:170px">${[0, 1, 2, 3].map(i => `<div class="yl" style="top:${i * 100 / 3}%">${eur0(mx * (1 - i / 3))}</div>`).join('')}<svg viewBox="0 0 100 100" preserveAspectRatio="none">${SC.map(([, r, col]) => `<path d="${line(r)}" fill="none" stroke="${col}" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('')}</svg></div>
+    <div class="xl"><span>oggi</span><span>5 anni</span><span>10 anni</span><span>15 anni</span></div>
+    <div style="margin-top:16px"><div class="row" style="min-height:36px;cursor:default"><span style="flex:1"></span>${[5, 10, 15].map(y => `<span class="lbl a" style="width:64px">${y} anni</span>`).join('')}</div>
+    ${SC.map(([nome, r, col]) => `<div class="row" style="min-height:64px;gap:8px;cursor:default"><span style="width:6px;align-self:stretch;margin:14px 0;border-radius:3px;flex:none;background:${col}"></span><div class="c"><b>${nome}</b><small>${Math.round(r * 100)}% annuo</small></div>${[5, 10, 15].map(y => `<b class="a" style="width:64px;font-size:13px">${eur0(fv(r, y))}</b>`).join('')}</div>`).join('')}</div>
+    <div class="note" style="margin-top:12px">Interesse composto a rendimento costante (irrealistico) e versamento mensile medio invariato, senza inflazione né imposta del 26%. Non è una previsione.</div></div>
+  </div></div>`;
+}
+
+function patrimonio() {
+  const cs = S.cfg.conti, sd = Calc.saldi(S.m, cs), tot = cs.reduce((t, c) => t + val(c, sd), 0), inv = val(cs.find(c => c.n === 'PAC FINECO'), sd), liq = tot - inv;
+  const pos = cs.filter(c => val(c, sd) > 0).sort((a, b) => val(b, sd) - val(a, sd)), tp = pos.reduce((t, c) => t + val(c, sd), 0), pc = v => (tp ? v / tp * 100 : 0);
+  let off = 0;
+  const arcs = pos.map(c => { const p = pc(val(c, sd)), s = Math.max(p - .8, 0), r = `<circle cx="18" cy="18" r="15.9155" fill="none" stroke="${COL[c.n] || '#5E7A75'}" stroke-width="5" stroke-dasharray="${s} ${100 - s}" stroke-dashoffset="${-off}" class="go" data-a="det" data-n="${esc(c.n)}"/>`; off += p; return r; }).join('');
+  const w = tot > 0 ? Math.max(0, Math.min(100, liq / tot * 100)) : 0;
+  return hdr('Patrimonio', 'Tutti i conti, titoli compresi') + `<div class="grid" style="margin-top:8px"><div>
+  <div class="card">${grafico(Calc.storico(S.m, cs), 'Patrimonio', tot)}<div class="note" style="margin-top:12px">Il grafico usa il versato su Fineco; il totale in alto usa il valore di mercato se impostato.</div></div>
+  </div><div>
+  <div class="card"><div class="ch"><span class="h">Dove sono i soldi</span><span class="mu">tocca un conto</span></div>
+    <div style="position:relative;width:220px;height:220px;margin:6px auto 8px"><svg viewBox="0 0 36 36" width="220" height="220" style="transform:rotate(-90deg)">${arcs}</svg>
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 44px;pointer-events:none"><div style="font-size:21px;font-weight:700;letter-spacing:-.02em">${eur0(tot)}</div><div class="mu">patrimonio</div></div></div>
+    ${pos.map(c => `<div class="row" data-a="det" data-n="${esc(c.n)}"><span style="width:14px;height:14px;border-radius:5px;flex:none;background:${COL[c.n] || '#5E7A75'}"></span><span class="c"><b>${esc(c.l)}</b></span><div class="a"><b>${eur(val(c, sd))}</b><small>${pc(val(c, sd)).toFixed(1).replace('.', ',')}%</small></div>${svg(IC.next, 18)}</div>`).join('')}</div>
+  <div class="card"><div class="ch"><span class="h">Liquidi e investiti</span></div>
+    <div style="display:flex;justify-content:space-between;gap:12px;margin:8px 0 12px"><div><div class="lbl">Liquidi</div><div style="font-size:22px;font-weight:700;margin-top:2px">${eur(liq)}</div><div class="mu">${w.toFixed(1).replace('.', ',')}%</div></div><div class="a"><div class="lbl">Investiti</div><div style="font-size:22px;font-weight:700;margin-top:2px">${eur(inv)}</div><div class="mu">${tot > 0 ? (100 - w).toFixed(1).replace('.', ',') : '0,0'}%</div></div></div>
+    <div style="display:flex;gap:3px;height:14px"><div style="border-radius:8px 3px 3px 8px;background:var(--am);width:${w}%"></div><div style="border-radius:3px 8px 8px 3px;background:var(--ac);flex:1"></div></div>
+    <button class="btn p" data-a="det" data-n="PAC FINECO" style="margin-top:16px;width:100%">Dettaglio investimenti</button></div>
+  </div></div>`;
+}
+
+function det() {
+  const D = ui.det;
+  return D.k === 'pat' ? patrimonio() : D.k === 'pac' ? pacPage() : contoDet(D.n);
+}
+const vai = d => { ui.det = d; ui.n = 15; render(); scrollTo(0, 0); };
+
+// Confronto app ↔ foglio: stesso riga, stessi campi? (le celle fuori dall'elenco non si vedono)
+function confrontoCard() {
+  const c = S.conf; if (!c) return '';
+  const nome = m => `${m.t.slice(0, 10)} · ${m.desc || m.cat} · ${eur(m.amt)} · ${nomeConto(m.conto.split(' → ')[0])}`;
+  return `<div class="card"><div class="ch"><span class="h">Confronto con il foglio</span><span class="mu">${esc(c.quando)}</span></div>
+  <div class="sg"><div><div class="lbl">App</div><b>${c.app}</b></div><div><div class="lbl">Foglio</div><b>${c.foglio}</b></div><div><div class="lbl">Uguali</div><b class="pos">${c.uguali}</b></div><div><div class="lbl">Differenze</div><b class="${c.tot ? 'neg' : 'pos'}">${c.tot}</b></div></div>
+  ${c.diff.map(([tag, a]) => `<div class="r" style="cursor:default"><span>${tag}: ${esc(nome(a))}</span></div>`).join('')}${c.tot > c.diff.length ? `<small>… e altre ${c.tot - c.diff.length}</small>` : ''}</div>`;
+}
+async function confronta() {
+  if (!S.cfg.url) return alert('Foglio non collegato');
+  try {
+    const { rows } = await api({ a: 'dump' }), byRow = new Map(S.m.filter(m => m.row).map(m => [m.row, m])), inF = new Set(rows.map(r => r.row)), diff = [];
+    const q = x => JSON.stringify([x.t.slice(0, 16), x.tipo, (x.cat || '').trim(), x.desc || '', Math.round(x.amt * 100), x.conto]);
+    let uguali = 0;
+    for (const r of rows) { const m = byRow.get(r.row); if (!m) diff.push(['Solo nel foglio', r]); else if (q(m) !== q(r)) diff.push(['Diversa', m]); else uguali++; }
+    for (const m of S.m) if (!m.row || !inF.has(m.row)) diff.push([m.dirty || !m.row ? 'Da sincronizzare' : 'Solo nell\'app', m]);
+    S.conf = { quando: new Date().toLocaleString('it-IT'), app: S.m.length, foglio: rows.length, uguali, tot: diff.length, diff: diff.slice(0, 12) };
+    save();
+  } catch (e) { alert('Confronto fallito: ' + e.message); }
+}
+
 const TABS = [['home', IC.home, 'Home'], ['mov', IC.list, 'Movimenti'], ['+'], ['bud', IC.pie, 'Budget'], ['pian', IC.cal, 'Pianificati'], ['altro', IC.more, 'Altro']];
 function render() {
-  $('#v').innerHTML = { home, mov: movimenti, bud: budget, pian: pianificati, altro }[ui.tab]();
+  $('#v').innerHTML = ui.det ? det() : { home, mov: movimenti, bud: budget, pian: pianificati, altro }[ui.tab]();
   $('#nav').innerHTML = TABS.map(([t, i, l]) => t === '+' ? `<button class="fab" data-a="nuovo" aria-label="Nuovo movimento">${svg(IC.plus, 28)}</button>`
     : `<button class="tab ${ui.tab === t ? 'on' : ''}" data-a="tab" data-t="${t}" ${ui.tab === t ? 'aria-current="page"' : ''}>${svg(i, 24)}<span>${l}</span></button>`).join('');
   $('#cats').innerHTML = S.cfg.cat.map(c => `<option value="${esc(c)}">`).join('');
@@ -268,7 +416,11 @@ function pianForm(p) {
 
 // ---------- azioni ----------
 const A = {
-  tab: e => { ui.tab = e.dataset.t; render(); scrollTo(0, 0); },
+  tab: e => { ui.tab = e.dataset.t; ui.det = null; render(); scrollTo(0, 0); },
+  det: e => vai({ k: 'conto', n: e.dataset.n }), pat: () => vai({ k: 'pat' }), pac: () => vai({ k: 'pac' }),
+  back: () => vai(ui.det.k === 'pac' ? { k: 'conto', n: 'PAC FINECO' } : null),
+  per: e => { ui.per = +e.dataset.i; render(); }, piu: () => { ui.n += 15; render(); }, meno: () => { ui.n = 15; render(); },
+  conf: () => confronta(),
   nuovo: () => movForm(),
   mm: e => { ui.mese = shift(ui.mese, +e.dataset.k); render(); },
   fc: e => { ui.conto = e.value; render(); },
