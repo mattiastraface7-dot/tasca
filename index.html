@@ -138,7 +138,7 @@ function pianificati() {
 function altro() {
   const c = S.cfg;
   return `<h1>Altro</h1>
-  <h2>Backup su foglio Google</h2><div class="card"><small>${c.url ? 'Collegato' : 'Non collegato'} · ultima sincronizzazione: ${esc(S.sync || 'mai')}</small><br>
+  <h2>Backup su foglio Google</h2><div class="card"><small>${c.url ? 'Collegato' : 'Non collegato'} · ultima sincronizzazione: ${esc(S.sync || 'mai')}</small>${S.err ? `<br><small class="neg">Errore: ${esc(S.err)}</small>` : ''}<br>
   <button class="btn p" data-a="sync">Sincronizza ora</button><button class="btn" data-a="coll">Collega foglio</button></div>
   <h2>Conti</h2><div class="card">${c.conti.map(x => `<div class="r" data-a="conto" data-n="${esc(x.n)}"><span>${esc(x.l)}</span><small>iniziale ${eur(x.iniz)}${x.dal ? ' dal ' + x.dal : ''}</small></div>`).join('')}</div>
   <h2>Regole automatiche</h2><div class="card"><small>Se la descrizione contiene la parola → categoria (valgono per i pagamenti Apple Pay).</small>
@@ -257,7 +257,7 @@ async function sync(manuale) {
   if (!S.cfg.url || busy) return;
   busy = 1;
   try {
-    for (const row of S.del.splice(0)) await api({ a: 'del', row });
+    while (S.del.length) { await api({ a: 'del', row: S.del[0] }); S.del.shift(); } // tolgo la riga dalla coda solo dopo che il foglio l'ha cancellata
     for (const m of S.m.filter(x => x.dirty)) {
       const body = { tipo: m.tipo, cat: m.cat, desc: m.desc, amt: m.amt, conto: m.conto, t: m.t };
       if (m.row) await api({ a: 'set', row: m.row, m: body }); else m.row = (await api({ a: 'add', m: body })).row;
@@ -270,9 +270,9 @@ async function sync(manuale) {
     nuovi.forEach(m => nuovaCat(m.cat));
     const { url, key, ...cfg } = S.cfg;
     await api({ a: 'cfg', cfg });
-    S.sync = new Date().toLocaleString('it-IT'); save();
+    S.sync = new Date().toLocaleString('it-IT'); S.err = ''; save();
     if (manuale) alert(nuovi.length ? `Importati ${nuovi.length} movimenti dal foglio.` : 'Tutto allineato.');
-  } catch (err) { if (manuale) alert('Sincronizzazione fallita: ' + err.message); }
+  } catch (err) { S.err = err.message; save(); if (manuale) alert('Sincronizzazione fallita: ' + err.message); }
   busy = 0;
 }
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sync());
