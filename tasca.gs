@@ -30,6 +30,35 @@ function ultima(sh) {
 }
 const riga = m => [data(m.t), m.tipo, m.cat, m.desc, m.amt, m.conto];
 
+function scrivi(sh, m) {
+  const last = ultima(sh), n = last + 1;
+  sh.getRange(last, 1).copyTo(sh.getRange(n, 1));             // formule colonna A
+  sh.getRange(last, 9, 1, 2).copyTo(sh.getRange(n, 9, 1, 2)); // formule colonne I:J
+  sh.getRange(n, 3, 1, 6).setValues([riga(m)]);
+  return n;
+}
+
+// PayPal: ricevuta in Gmail -> riga nel foglio. Trigger a tempo (ogni 15 minuti) su paypal().
+// Importo e negozio si leggono con regex (le ricevute PayPal hanno sempre lo stesso schema); id già letti in proprietà PP.
+const numero = t => { const n = t.replace(/[^\d.,]/g, ''); return +(/,\d{2}$/.test(n) ? n.replace(/\./g, '').replace(',', '.') : n.replace(/,/g, '')); };
+function paypal() {
+  const P = PropertiesService.getScriptProperties(), fatti = JSON.parse(P.getProperty('PP') || '[]');
+  const c = cfg() || { reg: [], carte: {} }, sh = SpreadsheetApp.getActive().getSheetByName(FOGLIO);
+  const l = LockService.getScriptLock();
+  l.waitLock(20000);
+  try {
+    GmailApp.search('from:(paypal.it OR paypal.com) newer_than:3d').forEach(t => t.getMessages().forEach(m => {
+      const id = m.getId(), a = m.getPlainBody().match(/(?:You paid|Hai pagato)\s*€?\s*([\d.,]+)/i);
+      if (fatti.includes(id) || !a) return;
+      const neg = ((m.getSubject().match(/(?:Payment to|pagamento a)\s+(.+?)\s*$/i) || [])[1] || 'PayPal').trim();
+      const hit = (c.reg || []).find(r => new RegExp(r[0], 'i').test(neg));
+      scrivi(sh, { t: fmt(m.getDate()), tipo: 'SPESE', cat: hit ? hit[1] : 'Acquisti ', desc: neg, amt: numero(a[1]), conto: (c.carte || {}).PayPal || 'Conto intesa' });
+      fatti.push(id);
+    }));
+  } finally { l.releaseLock(); }
+  P.setProperty('PP', JSON.stringify(fatti.slice(-300)));
+}
+
 function run(b) {
   const sh = SpreadsheetApp.getActive().getSheetByName(FOGLIO);
   const a = b.a || (b.importo !== undefined ? 'pay' : '');
@@ -41,17 +70,13 @@ function run(b) {
     return { rows, cfg: cfg() };
   }
   if (a === 'add' || a === 'pay') {
-    const last = ultima(sh), n = last + 1;
-    sh.getRange(last, 1).copyTo(sh.getRange(n, 1));      // formule colonna A
-    sh.getRange(last, 9, 1, 2).copyTo(sh.getRange(n, 9, 1, 2)); // formule colonne I:J
     let m = b.m;
     if (a === 'pay') {
       const c = cfg() || { reg: [], carte: {} };
       const hit = (c.reg || []).find(r => new RegExp(r[0], 'i').test(b.esercente));
       m = { t: fmt(new Date()), tipo: 'SPESE', cat: hit ? hit[1] : 'Acquisti ', desc: b.esercente, amt: Math.abs(+String(b.importo).replace(',', '.')), conto: (c.carte || {})[b.carta] || 'Conto intesa' };
     }
-    sh.getRange(n, 3, 1, 6).setValues([riga(m)]);
-    return { row: n };
+    return { row: scrivi(sh, m) };
   }
   if (a === 'set') { sh.getRange(b.row, 3, 1, 6).setValues([riga(b.m)]); return { row: b.row }; }
   if (a === 'del') { sh.getRange(b.row, 3, 1, 6).clearContent(); return { ok: 1 }; }
