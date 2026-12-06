@@ -61,6 +61,13 @@ const DEF = {
   bud: {}, pian: [], reg: [], carte: {}, url: '', key: ''
 };
 let S = JSON.parse(localStorage[KEY] || 'null') || { m: [], del: [], cfg: DEF, sync: '' };
+// Regole di partenza (negozi comuni), caricate una sola volta se non ce n'è nessuna.
+if (!S.cfg.reg.length && !S.cfg.regInit) {
+  S.cfg.regInit = 1;
+  S.cfg.reg = [['esselunga|conad|coop|lidl|eurospin|carrefour|md ', 'alimentari'], ['eni|q8|tamoil|ip |esso', 'Benzina'], ['autostrade|telepass|parcheggio|parking', 'veicolo'],
+    ['netflix|spotify|claude|anthropic|apple.com', 'Abbonamenti'], ['bar|caff|ristorante|pizz|sushi|gelat|mcdonald|burger|osteria', 'Bar, Caffè, ristorante'], ['farmacia|tigot', 'Salute'], ['amazon|aliexpress', 'elettronica e accessori']];
+  localStorage[KEY] = JSON.stringify(S);
+}
 let ui = { tab: 'home', mese: new Date().toISOString().slice(0, 7), conto: '' };
 
 const $ = s => document.querySelector(s);
