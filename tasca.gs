@@ -80,6 +80,12 @@ function run(b) {
   }
   if (a === 'set') { sh.getRange(b.row, 3, 1, 6).setValues([riga(b.m)]); return { row: b.row }; }
   if (a === 'del') { sh.getRange(b.row, 3, 1, 6).clearContent(); return { ok: 1 }; }
+  if (a === 'quote') { // prezzi di Borsa Italiana (ticker tipo SWDA.MI) letti da Yahoo Finance
+    const tk = (b.t || []).slice(0, 10), q = {};
+    UrlFetchApp.fetchAll(tk.map(t => ({ url: 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(t) + '?range=1d&interval=1d', headers: { 'User-Agent': 'Mozilla/5.0' }, muteHttpExceptions: true })))
+      .forEach((r, i) => { try { const m = JSON.parse(r.getContentText()).chart.result[0].meta; q[tk[i]] = { p: m.regularMarketPrice, t: m.regularMarketTime }; } catch (e) {} });
+    return { q };
+  }
   if (a === 'cfg') {
     const s = SpreadsheetApp.getActive().getSheetByName(TAB) || SpreadsheetApp.getActive().insertSheet(TAB);
     s.getRange('A1').setValue(JSON.stringify(b.cfg));
