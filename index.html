@@ -216,7 +216,7 @@ const A = {
   reg: e => regForm(+e.dataset.i), regnew: () => regForm(),
   carta: e => cartaForm(e.dataset.k), cartanew: () => cartaForm(),
   coll: () => dlg('Collega foglio', () => [{ n: 'url', l: 'URL Apps Script (…/exec)' }, { n: 'key', l: 'Chiave', t: 'password' }], { url: S.cfg.url, key: S.cfg.key },
-    d => { S.cfg.url = d.url.trim(); S.cfg.key = d.key.trim(); save(); sync(); }),
+    d => { S.cfg.url = d.url.trim(); S.cfg.key = d.key.trim(); save(); sync(true); }),
   sync: () => sync(true),
   exp: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = 'tasca-' + nowIso().slice(0, 10) + '.json'; a.click(); },
   imp: () => $('#file').click(),
