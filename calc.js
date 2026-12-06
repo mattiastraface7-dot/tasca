@@ -32,6 +32,17 @@ const Calc = (() => {
     return r;
   };
 
-  return { effetti, saldi };
+  // Storico del saldo di uno o più conti: valore iniziale + punti [data, saldo dopo il movimento].
+  const storico = (movs, conti) => {
+    const c = Object.fromEntries(conti.map(x => [x.n, x]));
+    let b = conti.reduce((s, x) => s + (+x.iniz || 0), 0);
+    const start = Math.round(b * 100) / 100, pts = [];
+    for (const m of [...movs].sort((x, y) => x.t < y.t ? -1 : 1))
+      for (const [n, d] of effetti(m))
+        if (c[n] && m.t.slice(0, 10) >= (c[n].dal || '')) { b += d; pts.push([m.t, Math.round(b * 100) / 100]); }
+    return { start, pts };
+  };
+
+  return { effetti, saldi, storico };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
