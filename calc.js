@@ -60,6 +60,28 @@ const Calc = (() => {
     return r;
   };
 
-  return { effetti, saldi, storico, flusso };
+  // Dopo l'invio delle modifiche il foglio fa fede: l'app prende le sue righe e tiene solo ciò che non è ancora partito.
+  const unisci = (locali, righe, del = []) => {
+    const via = new Set(del.map(d => d.id).filter(Boolean)), attesa = new Map(locali.filter(m => m.dirty).map(m => [m.id, m]));
+    const lista = righe.filter(r => !via.has(r.id)).map(r => attesa.get(r.id) || { ...r, sid: 1 }), ci = new Set(righe.map(r => r.id));
+    for (const m of attesa.values()) if (!ci.has(m.id)) lista.push(m);
+    return { lista, persi: Math.max(0, locali.length - attesa.size - righe.length) };
+  };
+
+  // Impronta della configurazione, senza chiave e senza prezzi (cambiano da soli).
+  const firma = c => JSON.stringify({ ...c, url: undefined, key: undefined, etf: c.etf && c.etf.map(e => ({ ...e, p: 0 })) });
+
+  // Curva morbida per i grafici: passa per tutti i punti [x, y] (x crescente) senza mai superarli, quindi non disegna saldi mai esistiti (cubica monotona).
+  const morbida = p => {
+    const n = p.length, s = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (q[0] - p[i][0]));
+    const m = p.map((_, i) => !i ? s[0] : i === n - 1 ? s[n - 2] : s[i - 1] * s[i] <= 0 ? 0 : 2 / (1 / s[i - 1] + 1 / s[i]));
+    const f = v => +v.toFixed(2);
+    return p.slice(1).reduce((d, [x, y], i) => {
+      const [x0, y0] = p[i], h = (x - x0) / 3;
+      return `${d}C${f(x0 + h)} ${f(y0 + m[i] * h)} ${f(x - h)} ${f(y - m[i + 1] * h)} ${f(x)} ${f(y)}`;
+    }, `M${f(p[0][0])} ${f(p[0][1])}`);
+  };
+
+  return { effetti, saldi, storico, flusso, unisci, firma, morbida };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

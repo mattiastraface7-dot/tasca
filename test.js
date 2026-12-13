@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { saldi, storico } = require('./calc.js');
+const { saldi, storico, flusso } = require('./calc.js');
 const conti = [
   { n: 'Conto intesa', iniz: 100, dal: '2026-01-01' },
   { n: 'Deposito Trade Rep', iniz: 0, dal: null },
@@ -27,3 +27,20 @@ assert.deepStrictEqual(s1, { start: 100, pts: [['2026-01-05T10:00:00', 90], ['20
 const s2 = storico(mm, conti);
 assert.strictEqual(s2.pts[s2.pts.length - 1][1], Object.values(saldi(mm, conti)).reduce((a, b) => a + b, 0));
 console.log('ok storico');
+
+// Flusso di cassa: entrate, uscite, altri (trasferimenti e risparmi); somma = variazione del saldo.
+const fl = flusso(mm.concat([m('2026-01-07T10:00:00', 'REDDITO', 'Conto intesa', 30), m('2026-01-08T10:00:00', 'TRASFERIMENTO', 'Contanti → Conto intesa', 5)]), 'Conto intesa', '2026-01');
+assert.deepStrictEqual(fl, { entrate: 30, uscite: -10, altri: -50 + 5 });
+console.log('ok flusso');
+
+// Curva morbida: passa per i punti e tra due punti resta nel loro intervallo (niente saldi inventati).
+const { morbida } = require('./calc.js');
+const pti = [[0, 100], [10, 100], [20, 20], [30, 25], [40, 90], [50, 90], [60, 0]], d = morbida(pti);
+const seg = [...d.matchAll(/C([^C]+)/g)].map(x => x[1].trim().split(' ').map(Number));
+assert.strictEqual(seg.length, pti.length - 1);
+seg.forEach(([, c1, , c2, x, y], i) => {
+  const [a, b] = [pti[i][1], y];
+  assert.strictEqual(x, pti[i + 1][0]); assert.strictEqual(y, pti[i + 1][1]);
+  for (let t = 0; t <= 1; t += .05) { const v = (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * c1 + 3 * (1 - t) * t ** 2 * c2 + t ** 3 * b; assert(v >= Math.min(a, b) - .01 && v <= Math.max(a, b) + .01, `fuori intervallo nel tratto ${i}`); }
+});
+console.log('ok curva');

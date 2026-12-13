@@ -30,17 +30,39 @@ function ultima(sh) {
 }
 const riga = m => [data(m.t), m.tipo, m.cat, m.desc, m.amt, m.conto];
 
+// Ogni movimento ha un codice scritto come nota nella cella della data (colonna C): la nota segue la riga se il foglio viene ordinato o si inseriscono righe.
+const RE_ID = /id:([\w-]+)/;
+const nuovoId = () => Utilities.getUuid().slice(0, 13);
+const idNota = n => (String(n).match(RE_ID) || [])[1];
+function marca(sh, row, id) {
+  const c = sh.getRange(row, 3), altro = c.getNote().replace(RE_ID, '').trim();
+  c.setNote((altro ? altro + '\n' : '') + 'id:' + id);
+}
+function trova(sh, id) {
+  if (!id) return 0;
+  const r = sh.getRange(1, 3, sh.getLastRow(), 1), v = r.getValues(), n = r.getNotes();
+  for (let i = 0; i < n.length; i++) if (v[i][0] !== '' && idNota(n[i][0]) === id) return i + 1;
+  return 0;
+}
+
+// Categoria dalle regole; una regola scritta male viene saltata invece di bloccare il pagamento.
+function categoria(reg, testo) {
+  const hit = (reg || []).find(r => { try { return new RegExp(r[0], 'i').test(testo); } catch (e) { return false; } });
+  return hit ? hit[1] : 'Acquisti ';
+}
+
 function scrivi(sh, m) {
   const last = ultima(sh), n = last + 1;
   sh.getRange(last, 1).copyTo(sh.getRange(n, 1));             // formule colonna A
   sh.getRange(last, 9, 1, 2).copyTo(sh.getRange(n, 9, 1, 2)); // formule colonne I:J
   sh.getRange(n, 3, 1, 6).setValues([riga(m)]);
+  marca(sh, n, m.id || nuovoId());
   return n;
 }
 
 // PayPal: ricevuta in Gmail -> riga nel foglio. Trigger a tempo (ogni 15 minuti) su paypal().
 // Importo e negozio si leggono con regex (le ricevute PayPal hanno sempre lo stesso schema); id già letti in proprietà PP.
-const numero = t => { const n = t.replace(/[^\d.,]/g, ''); return +(/,\d{2}$/.test(n) ? n.replace(/\./g, '').replace(',', '.') : n.replace(/,/g, '')); };
+const numero = t => { const n = t.replace(/[^\d.,]/g, ''); return +(/,\d{1,2}$/.test(n) ? n.replace(/\./g, '').replace(',', '.') : n.replace(/,/g, '')); };
 function paypal() {
   const P = PropertiesService.getScriptProperties(), fatti = JSON.parse(P.getProperty('PP') || '[]');
   const c = cfg() || { reg: [], carte: {} }, sh = SpreadsheetApp.getActive().getSheetByName(FOGLIO);
@@ -51,8 +73,7 @@ function paypal() {
       const id = m.getId(), a = m.getPlainBody().match(/(?:You paid|Hai pagato)\s*€?\s*([\d.,]+)/i);
       if (fatti.includes(id) || !a) return;
       const neg = ((m.getSubject().match(/(?:Payment to|pagamento a)\s+(.+?)\s*$/i) || [])[1] || 'PayPal').trim();
-      const hit = (c.reg || []).find(r => new RegExp(r[0], 'i').test(neg));
-      scrivi(sh, { t: fmt(m.getDate()), tipo: 'SPESE', cat: hit ? hit[1] : 'Acquisti ', desc: neg, amt: numero(a[1]), conto: (c.carte || {}).PayPal || 'Conto intesa' });
+      scrivi(sh, { t: fmt(m.getDate()), tipo: 'SPESE', cat: categoria(c.reg, neg), desc: neg, amt: numero(a[1]), conto: (c.carte || {}).PayPal || 'Conto intesa' });
       fatti.push(id);
     }));
   } finally { l.releaseLock(); }
@@ -63,23 +84,45 @@ function run(b) {
   const sh = SpreadsheetApp.getActive().getSheetByName(FOGLIO);
   const a = b.a || (b.importo !== undefined ? 'pay' : '');
   if (a === 'dump') {
-    const v = sh.getRange(1, 3, sh.getLastRow(), 6).getValues(), rows = [];
+    const n = sh.getLastRow(), v = sh.getRange(1, 3, n, 6).getValues(), col = sh.getRange(1, 3, n, 1), note = col.getNotes(), rows = [], visti = {};
+    let nuove = 0;
     v.forEach((r, i) => {
-      if (r[0] instanceof Date && r[4] !== '' && r[1] !== '') rows.push({ row: i + 1, t: fmt(r[0]), tipo: r[1], cat: r[2], desc: r[3], amt: Math.abs(+r[4]), conto: r[5] });
+      if (!(r[0] instanceof Date) || r[4] === '' || r[1] === '') return;
+      let id = idNota(note[i][0]);
+      if (!id || visti[id]) { // righe scritte a mano o copiate
+        const altro = note[i][0].replace(RE_ID, '').trim();
+        id = nuovoId(); note[i][0] = (altro ? altro + '\n' : '') + 'id:' + id; nuove++;
+      }
+      visti[id] = 1;
+      rows.push({ row: i + 1, id, t: fmt(r[0]), tipo: r[1], cat: r[2], desc: r[3], amt: Math.abs(+r[4]), conto: r[5] });
     });
+    if (nuove) col.setNotes(note); // una scrittura sola: la prima volta le righe sono centinaia
     return { rows, cfg: cfg() };
   }
   if (a === 'add' || a === 'pay') {
     let m = b.m;
     if (a === 'pay') {
       const c = cfg() || { reg: [], carte: {} };
-      const hit = (c.reg || []).find(r => new RegExp(r[0], 'i').test(b.esercente));
-      m = { t: fmt(new Date()), tipo: 'SPESE', cat: hit ? hit[1] : 'Acquisti ', desc: b.esercente, amt: Math.abs(+String(b.importo).replace(',', '.')), conto: (c.carte || {})[b.carta] || 'Conto intesa' };
+      // Il Comando Rapido manda l'importo come testo formattato ("14,85 €"); se non si legge, il valore grezzo resta nella descrizione.
+      const amt = numero(String(b.importo)) || 0;
+      m = { t: fmt(new Date()), tipo: 'SPESE', cat: categoria(c.reg, b.esercente), desc: amt ? b.esercente : b.esercente + ' (importo ricevuto: "' + b.importo + '")', amt, conto: (c.carte || {})[b.carta] || 'Conto intesa' };
     }
-    return { row: scrivi(sh, m) };
+    const gia = trova(sh, m.id); // risposta persa e richiesta ripetuta: niente doppioni
+    if (gia) sh.getRange(gia, 3, 1, 6).setValues([riga(m)]);
+    return { row: gia || scrivi(sh, m) };
   }
-  if (a === 'set') { sh.getRange(b.row, 3, 1, 6).setValues([riga(b.m)]); return { row: b.row }; }
-  if (a === 'del') { sh.getRange(b.row, 3, 1, 6).clearContent(); return { ok: 1 }; }
+  // set/del cercano il codice; `row` serve solo alla vecchia versione dell'app, che non lo manda.
+  if (a === 'set') {
+    const row = b.id ? trova(sh, b.id) : b.row;
+    if (!row) return { row: scrivi(sh, { ...b.m, id: b.id }) }; // cancellato nel foglio ma modificato in app: lo riscrivo
+    sh.getRange(row, 3, 1, 6).setValues([riga(b.m)]);
+    return { row };
+  }
+  if (a === 'del') {
+    const row = b.id ? trova(sh, b.id) : b.row;
+    if (row) { sh.getRange(row, 3, 1, 6).clearContent(); sh.getRange(row, 3).clearNote(); }
+    return { ok: 1 };
+  }
   if (a === 'quote') { // prezzi di Borsa Italiana (ticker tipo SWDA.MI) letti da Yahoo Finance
     const tk = (b.t || []).slice(0, 10), q = {};
     UrlFetchApp.fetchAll(tk.map(t => ({ url: 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(t) + '?range=1d&interval=1d', headers: { 'User-Agent': 'Mozilla/5.0' }, muteHttpExceptions: true })))
