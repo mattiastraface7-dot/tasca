@@ -27,6 +27,7 @@ h1{font-size:22px;margin:0;flex:1}.h{font-size:18px}
 h2{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);margin:22px 4px 8px}
 .card{background:var(--s1);border:1px solid var(--ln);border-radius:22px;padding:16px;margin-bottom:12px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));align-items:start}.grid>*{margin:0}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}.duo .card{margin:0;padding:14px;display:flex;flex-direction:column;gap:10px}
 .lbl{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--mu)}
 .big{font-size:36px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
 small,.mut,.mu{color:var(--mu);font-size:13px}
@@ -97,7 +98,7 @@ if (!S.cfg.reg.length && !S.cfg.regInit) {
     ['netflix|spotify|claude|anthropic|apple.com', 'Abbonamenti'], ['bar|caff|ristorante|pizz|sushi|gelat|mcdonald|burger|osteria', 'Bar, Caffè, ristorante'], ['farmacia|tigot', 'Salute'], ['amazon|aliexpress', 'elettronica e accessori']];
   localStorage[KEY] = JSON.stringify(S);
 }
-let ui = { sel: null, det: null, per: 1, n: 15, tab: 'home', mese: new Date().toISOString().slice(0, 7), fl: new Date().toISOString().slice(0, 7), conto: '', cat: '', q: '', zeri: 0 };
+let ui = { sel: null, det: null, per: 1, n: 15, tab: 'home', mese: new Date().toISOString().slice(0, 7), fl: new Date().toISOString().slice(0, 7), conto: '', cat: '', q: '' };
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -168,15 +169,14 @@ function home() {
   <div class="mu" style="margin:0 4px 14px">${new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase())} · ${S.err ? `<span class="neg">sincronizzazione fallita (vedi Altro)</span>` : S.sync ? 'aggiornato alle ' + esc(S.sync.split(', ')[1]?.slice(0, 5) || S.sync) : 'non ancora sincronizzato'}</div>
   <div class="grid"><div>
   <div class="card go" data-a="pat" style="display:block">${hero(sd)}</div>
+  <div class="ch" style="padding:0 4px"><span class="h">Conti</span></div>
+  <div class="duo">${S.cfg.conti.map(c => { const cs = contoStyle(c.n); return `<div class="card go" data-a="det" data-n="${esc(c.n)}"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div><div class="mu">${esc(c.l)}</div><div style="font-size:18px;font-weight:700;letter-spacing:-.01em;margin-top:2px">${eur(val(c))}</div>${mv(c) == null ? '' : `<div class="${mv(c) >= sd[c.n] ? 'pos' : 'neg'}" style="font-size:13px;margin-top:2px">versato ${eur(sd[c.n])} · ${mv(c) >= sd[c.n] ? '+' : ''}${eur(mv(c) - sd[c.n])}</div>`}</div></div>`; }).join('')}</div>
+  </div><div>
   <div class="card"><div class="ch"><span class="h">Spese</span></div>${meseNav()}
     <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px"><span class="neg" style="font-size:26px;font-weight:700;letter-spacing:-.02em">${eur(sp)}</span><span class="mu">entrate ${eur(en)}</span></div>
     ${top.length ? top.map(([c, v]) => `<div class="go" data-a="cat" data-c="${c === 'Altre categorie' ? '' : esc(c)}" style="padding:7px 0"><div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:600">${esc(c)}</span><b>${eur(v)}</b></div><div class="trk"><div class="fill ${c === 'Altre categorie' ? 'k-alt' : catStyle(c).k}" style="width:${Math.max(v / max * 100, 2.5)}%"></div></div></div>`).join('') : vuoto('Nessuna spesa in questo mese', IC.pie)}</div>
-  </div><div>
-  <div class="card" style="padding:12px 16px 4px"><div class="ch"><span class="h">Conti</span></div>
-    ${S.cfg.conti.filter(c => ui.zeri || Math.abs(val(c)) >= .005).map(c => { const cs = contoStyle(c.n); return `<div class="row" data-a="det" data-n="${esc(c.n)}" style="min-height:56px"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div class="c"><b>${esc(c.l)}</b>${mv(c) == null ? '' : `<small class="${mv(c) >= sd[c.n] ? 'pos' : 'neg'}">${mv(c) >= sd[c.n] ? '+' : ''}${eur(mv(c) - sd[c.n])} sul versato</small>`}</div><b>${eur(val(c))}</b>${svg(IC.next, 18)}</div>`; }).join('')}
-    ${(n => n ? `<button class="lnk" data-a="zeri">${ui.zeri ? 'Nascondi i conti a zero' : `Mostra ${n === 1 ? 'il conto' : `i ${n} conti`} a zero`}</button>` : '')(S.cfg.conti.filter(c => Math.abs(val(c)) < .005).length)}</div>
-  <div class="card"><div class="ch"><span class="h">Ultimi movimenti</span><button class="lnk" data-a="tab" data-t="mov">Vedi tutti</button></div>${rec.length ? rec.map(rigaMov).join('') : vuoto('Nessun movimento. Tocca + per aggiungerne uno.')}</div>
   </div></div>
+  <div class="card"><div class="ch"><span class="h">Ultimi movimenti</span><button class="lnk" data-a="tab" data-t="mov">Vedi tutti</button></div>${rec.length ? rec.map(rigaMov).join('') : vuoto('Nessun movimento. Tocca + per aggiungerne uno.')}</div>
   ${due().length ? `<div class="card"><div class="ch"><span class="h">Da registrare</span></div>${due().map(pianRiga).join('')}</div>` : ''}`;
 }
 
@@ -554,7 +554,7 @@ function pianForm(p) {
 const A = {
   tab: e => { if (ui.tab !== e.dataset.t) ui.prev = ui.tab; ui.tab = e.dataset.t; ui.det = null; ui.cat = ui.q = ''; render(); scrollTo(0, 0); },
   cat: e => { ui.prev = ui.tab; ui.tab = 'mov'; ui.cat = e.dataset.c; ui.q = ui.conto = ''; render(); scrollTo(0, 0); },
-  nocat: () => { ui.cat = ''; render(); }, zeri: () => { ui.zeri ^= 1; render(); },
+  nocat: () => { ui.cat = ''; render(); },
   inv: () => vai({ k: 'conto', n: 'PAC FINECO' }),
   det: e => vai({ k: 'conto', n: e.dataset.n }), pat: () => vai({ k: 'pat' }), pac: () => vai({ k: 'pac' }),
   back: () => vai(ui.det.k === 'pac' ? { k: 'conto', n: 'PAC FINECO' } : null),
