@@ -14,8 +14,8 @@
 <style>
 @font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(fonts/inter.woff2) format('woff2')}
 @font-face{font-family:'Space Grotesk';font-weight:300 700;font-display:swap;src:url(fonts/spacegrotesk.woff2) format('woff2')}
-:root{--bg:#F4F1EA;--s1:#FFFFFF;--s2:#EEEAE1;--ln:#E1DCD0;--tx:#15211F;--mu:#566663;--ac:#0E5A58;--acx:#FFFFFF;--acs:#DDEBE8;--am:#E2A32E;--sp:#AE412B;--en:#1A7448}
-@media(prefers-color-scheme:dark){:root{--bg:#000000;--s1:#1C1C1E;--s2:#2C2C2E;--ln:#3A3A3C;--tx:#F2F2F7;--mu:#9B9BA1;--ac:#4CC3B8;--acx:#04201D;--acs:#10312E;--am:#EBAE3F;--sp:#EE8068;--en:#52C690}}
+:root{--bg:#F4F1EA;--s1:#FFFFFF;--s2:#EEEAE1;--ln:#E1DCD0;--tx:#15211F;--mu:#566663;--ac:#0E5A58;--acx:#FFFFFF;--acs:#DDEBE8;--am:#E2A32E;--sp:#AE412B;--en:#1A7448;--c1:#2a78d6;--c2:#eda100;--c3:#1baf7a;--c4:#4a3aa7;--c5:#e34948}
+@media(prefers-color-scheme:dark){:root{--bg:#000000;--s1:#1C1C1E;--s2:#2C2C2E;--ln:#3A3A3C;--tx:#F2F2F7;--mu:#9B9BA1;--ac:#4CC3B8;--acx:#04201D;--acs:#10312E;--am:#EBAE3F;--sp:#EE8068;--en:#52C690;--c1:#3987e5;--c2:#c98500;--c3:#199e70;--c4:#b347b3;--c5:#a83232}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.35 Inter,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 main{max-width:760px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 16px 28px}
@@ -27,7 +27,6 @@ h1{font-size:22px;margin:0;flex:1}.h{font-size:18px}
 h2{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);margin:22px 4px 8px}
 .card{background:var(--s1);border:1px solid var(--ln);border-radius:22px;padding:16px;margin-bottom:12px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));align-items:start}.grid>*{margin:0}
-.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}.duo .card{margin:0;padding:14px;display:flex;flex-direction:column;gap:10px}
 .lbl{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--mu)}
 .big{font-size:36px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
 small,.mut,.mu{color:var(--mu);font-size:13px}
@@ -98,7 +97,7 @@ if (!S.cfg.reg.length && !S.cfg.regInit) {
     ['netflix|spotify|claude|anthropic|apple.com', 'Abbonamenti'], ['bar|caff|ristorante|pizz|sushi|gelat|mcdonald|burger|osteria', 'Bar, Caffè, ristorante'], ['farmacia|tigot', 'Salute'], ['amazon|aliexpress', 'elettronica e accessori']];
   localStorage[KEY] = JSON.stringify(S);
 }
-let ui = { sel: null, det: null, per: 1, n: 15, tab: 'home', mese: new Date().toISOString().slice(0, 7), fl: new Date().toISOString().slice(0, 7), conto: '' };
+let ui = { sel: null, det: null, per: 1, n: 15, tab: 'home', mese: new Date().toISOString().slice(0, 7), fl: new Date().toISOString().slice(0, 7), conto: '', cat: '', q: '', zeri: 0 };
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -169,29 +168,41 @@ function home() {
   <div class="mu" style="margin:0 4px 14px">${new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase())} · ${S.err ? `<span class="neg">sincronizzazione fallita (vedi Altro)</span>` : S.sync ? 'aggiornato alle ' + esc(S.sync.split(', ')[1]?.slice(0, 5) || S.sync) : 'non ancora sincronizzato'}</div>
   <div class="grid"><div>
   <div class="card go" data-a="pat" style="display:block">${hero(sd)}</div>
-  <div class="ch" style="padding:0 4px"><span class="h">Conti</span></div>
-  <div class="duo">${S.cfg.conti.map(c => { const cs = contoStyle(c.n); return `<div class="card go" data-a="det" data-n="${esc(c.n)}"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div><div class="mu">${esc(c.l)}</div><div style="font-size:18px;font-weight:700;letter-spacing:-.01em;margin-top:2px">${eur(val(c))}</div>${mv(c) == null ? '' : `<div class="${mv(c) >= sd[c.n] ? 'pos' : 'neg'}" style="font-size:13px;margin-top:2px">versato ${eur(sd[c.n])} · ${mv(c) >= sd[c.n] ? '+' : ''}${eur(mv(c) - sd[c.n])}</div>`}</div></div>`; }).join('')}</div>
-  </div><div>
   <div class="card"><div class="ch"><span class="h">Spese</span></div>${meseNav()}
-    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:14px"><span class="neg" style="font-size:26px;font-weight:700;letter-spacing:-.02em">${eur(sp)}</span><span class="mu">entrate ${eur(en)}</span></div>
-    ${top.length ? `<div style="display:flex;flex-direction:column;gap:14px">${top.map(([c, v]) => `<div><div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:600">${esc(c)}</span><b>${eur(v)}</b></div><div class="trk"><div class="fill ${c === 'Altre categorie' ? 'k-alt' : catStyle(c).k}" style="width:${Math.max(v / max * 100, 2.5)}%"></div></div></div>`).join('')}</div>` : vuoto('Nessuna spesa in questo mese', IC.pie)}</div>
-  </div></div>
+    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px"><span class="neg" style="font-size:26px;font-weight:700;letter-spacing:-.02em">${eur(sp)}</span><span class="mu">entrate ${eur(en)}</span></div>
+    ${top.length ? top.map(([c, v]) => `<div class="go" data-a="cat" data-c="${c === 'Altre categorie' ? '' : esc(c)}" style="padding:7px 0"><div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:600">${esc(c)}</span><b>${eur(v)}</b></div><div class="trk"><div class="fill ${c === 'Altre categorie' ? 'k-alt' : catStyle(c).k}" style="width:${Math.max(v / max * 100, 2.5)}%"></div></div></div>`).join('') : vuoto('Nessuna spesa in questo mese', IC.pie)}</div>
+  </div><div>
+  <div class="card" style="padding:12px 16px 4px"><div class="ch"><span class="h">Conti</span></div>
+    ${S.cfg.conti.filter(c => ui.zeri || Math.abs(val(c)) >= .005).map(c => { const cs = contoStyle(c.n); return `<div class="row" data-a="det" data-n="${esc(c.n)}" style="min-height:56px"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div class="c"><b>${esc(c.l)}</b>${mv(c) == null ? '' : `<small class="${mv(c) >= sd[c.n] ? 'pos' : 'neg'}">${mv(c) >= sd[c.n] ? '+' : ''}${eur(mv(c) - sd[c.n])} sul versato</small>`}</div><b>${eur(val(c))}</b>${svg(IC.next, 18)}</div>`; }).join('')}
+    ${(n => n ? `<button class="lnk" data-a="zeri">${ui.zeri ? 'Nascondi i conti a zero' : `Mostra ${n === 1 ? 'il conto' : `i ${n} conti`} a zero`}</button>` : '')(S.cfg.conti.filter(c => Math.abs(val(c)) < .005).length)}</div>
   <div class="card"><div class="ch"><span class="h">Ultimi movimenti</span><button class="lnk" data-a="tab" data-t="mov">Vedi tutti</button></div>${rec.length ? rec.map(rigaMov).join('') : vuoto('Nessun movimento. Tocca + per aggiungerne uno.')}</div>
+  </div></div>
   ${due().length ? `<div class="card"><div class="ch"><span class="h">Da registrare</span></div>${due().map(pianRiga).join('')}</div>` : ''}`;
 }
 
 const sez = n => `<header class="top"><button class="ibtn" data-a="tab" data-t="${ui.prev && ui.prev !== ui.tab ? ui.prev : 'home'}" aria-label="Indietro">${svg(IC.back)}</button><h1>${n}</h1></header>`;
-function movimenti() {
-  const l = S.m.filter(m => m.t.startsWith(ui.mese) && (!ui.conto || m.conto.includes(ui.conto))).sort((a, b) => b.t.localeCompare(a.t));
-  let g = '', h = '', aperto = 0;
-  for (const m of l) {
+// Con un testo cerca in tutti i mesi; con una categoria (toccata in Home) mostra le spese che la compongono.
+function listaMov() {
+  const q = ui.q.trim().toLowerCase();
+  const l = S.m.filter(m => (q ? `${m.desc} ${m.cat} ${eur(m.amt)} ${m.amt} ${nomeMov(m)}`.toLowerCase().includes(q) : m.t.startsWith(ui.mese))
+    && (!ui.conto || m.conto.includes(ui.conto)) && (!ui.cat || (m.tipo === 'SPESE' && m.cat === ui.cat))).sort((a, b) => b.t.localeCompare(a.t));
+  let g = '', h = '';
+  for (const m of l.slice(0, 200)) {
     const day = m.t.slice(0, 10);
-    if (day !== g) { if (aperto) h += '</div>'; g = day; aperto = 1; h += `<div class="dia">${new Date(day).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}</div><div class="card" style="padding:4px 16px">`; }
+    if (day !== g) { if (g) h += '</div>'; g = day; h += `<div class="dia">${new Date(day).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', ...(q ? { year: 'numeric' } : {}) })}</div><div class="card" style="padding:4px 16px">`; }
     h += rigaMov(m);
   }
-  if (aperto) h += '</div>';
-  return `${sez("Movimenti")}${meseNav()}
-  <select data-a="fc">${[['', 'Tutti i conti'], ...S.cfg.conti.map(c => [c.n, c.l])].map(([v, t]) => `<option value="${esc(v)}" ${v === ui.conto ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>${h || vuoto('Nessun movimento in questo mese')}`;
+  if (g) h += '</div>';
+  const spese = sum(l.filter(m => m.tipo === 'SPESE'));
+  return (q ? '' : meseNav())
+    + (ui.cat ? `<button class="btn" data-a="nocat" style="margin:0 0 8px" aria-label="Togli il filtro categoria">${esc(ui.cat)} ✕</button>` : '')
+    + (q || ui.cat ? `<div class="mu" style="margin:6px 4px">${l.length} moviment${l.length === 1 ? 'o' : 'i'}${q ? ' in tutti i mesi' : ''} · spese ${eur(spese)}${l.length > 200 ? ' · mostrati i primi 200' : ''}</div>` : '')
+    + (h || vuoto(q ? 'Nessun risultato' : 'Nessun movimento in questo mese'));
+}
+function movimenti() {
+  return `${sez("Movimenti")}<input type="search" id="cerca" placeholder="Cerca negozio, categoria, importo" aria-label="Cerca" value="${esc(ui.q)}" style="margin-bottom:8px">
+  <select data-a="fc">${[['', 'Tutti i conti'], ...S.cfg.conti.map(c => [c.n, c.l])].map(([v, t]) => `<option value="${esc(v)}" ${v === ui.conto ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+  <div id="ris" style="margin-top:8px">${listaMov()}</div>`;
 }
 
 function budget() {
@@ -232,7 +243,7 @@ function altro() {
 
 
 // ---------- Fineco: ETF e prezzi di mercato ----------
-const COLF = ['#2F6FDB', '#E2A32E', '#7B4FD6', '#5E7A75'], KETF = { dev: 'Azioni · sviluppati', em: 'Azioni · emergenti', obb: 'Obbligazioni' };
+const COLF = ['var(--c1)', 'var(--c2)', 'var(--c4)', 'var(--c3)'], KETF = { dev: 'Azioni · sviluppati', em: 'Azioni · emergenti', obb: 'Obbligazioni' };
 const pc1 = n => n.toFixed(1).replace('.', ',') + '%', pc2 = n => (n >= 0 ? '+' : '−') + Math.abs(n).toFixed(2).replace('.', ',') + '%';
 function fin() {
   const E = (S.cfg.etf || []).map(e => { const v = e.q * e.p, g = v - e.costo; return { ...e, v, g, pct: e.costo ? g / e.costo * 100 : 0 }; });
@@ -244,8 +255,7 @@ const mv = c => c.n === 'PAC FINECO' && (S.cfg.etf || []).length ? fin().tot : (
 function fincoDet() {
   const cs = S.cfg.conti, sd = Calc.saldi(S.m, cs), F = fin(), patr = cs.reduce((t, c) => t + val(c, sd), 0), sel = ui.sel;
   const it = [...F.E.map(e => ({ n: e.s || e.n, v: e.v })), { n: 'Liquidità', v: F.liq }], somma = it.reduce((s, x) => s + x.v, 0) || 1;
-  let off = 0;
-  const arcs = it.map((x, i) => { const p = x.v / somma * 100, s = Math.max(p - .8, 0), r = `<circle cx="18" cy="18" r="15.9155" fill="none" stroke="${COLF[i % 4]}" stroke-width="5" stroke-dasharray="${s} ${100 - s}" stroke-dashoffset="${-off}" opacity="${sel == null || sel === i ? 1 : .3}" class="go" data-a="fsel" data-i="${i}"/>`; off += p; return r; }).join('');
+  const anello = ciambella(it.map((x, i) => ({ v: x.v, col: COLF[i % 4], attr: `class="go" data-a="fsel" data-i="${i}"` })), sel);
   const az = F.E.filter(e => e.k !== 'obb').reduce((s, e) => s + e.v, 0), azp = F.inv ? az / F.inv * 100 : 0, w = k => F.inv ? F.E.filter(e => e.k === k).reduce((s, e) => s + e.v, 0) / F.inv * 100 : 0;
   const quando = S.pxT ? new Date(S.pxT).toLocaleString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   const pac = S.m.filter(m => m.tipo === 'RISPARMI' && m.conto === 'PAC FINECO').sort((a, b) => b.t.localeCompare(a.t));
@@ -256,7 +266,7 @@ function fincoDet() {
     <div class="mu" style="margin-top:2px">${eur(F.netto)} netto stimato${g > 0 ? ', dopo il 26%' : ' (nessuna imposta con perdita)'}</div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:14px" class="mu"><span style="width:8px;height:8px;border-radius:50%;background:${S.pxErr || !S.pxT ? 'var(--sp)' : 'var(--en)'};flex:none"></span>${S.pxErr ? 'Prezzi non aggiornati: ' + esc(S.pxErr) : S.pxT ? 'Prezzi di mercato · ultimo dato ' + quando : 'Prezzi non ancora aggiornati'}</div></div>
   <div class="card"><div class="ch"><span class="h">Composizione</span><span class="mu">tocca per evidenziare</span></div>
-    <div style="position:relative;width:220px;height:220px;margin:6px auto 8px"><svg viewBox="0 0 36 36" width="220" height="220" style="transform:rotate(-90deg)">${arcs}</svg>
+    <div style="position:relative;width:220px;height:220px;margin:6px auto 8px">${anello}
     <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 44px;pointer-events:none"><div style="font-size:21px;font-weight:700;letter-spacing:-.02em">${eur(sel == null ? F.tot : it[sel].v)}</div><div class="mu">${sel == null ? 'totale' : esc(it[sel].n)}</div></div></div>
     ${it.map((x, i) => `<div class="row" data-a="fsel" data-i="${i}" style="min-height:56px"><span style="width:14px;height:14px;border-radius:5px;flex:none;background:${COLF[i % 4]}"></span><span class="c"><b>${esc(x.n)}</b></span><div class="a"><b>${eur(x.v)}</b><small>${pc1(x.v / somma * 100)}</small></div></div>`).join('')}</div>
   </div><div>
@@ -295,7 +305,7 @@ async function quote(manuale) {
 
 // ---------- pagine di dettaglio ----------
 const PER = [['1M', 30, "nell'ultimo mese"], ['3M', 91, 'negli ultimi 3 mesi'], ['6M', 182, 'negli ultimi 6 mesi'], ['1A', 365, "nell'ultimo anno"], ['Tutto', 0, "dall'inizio"]];
-const COL = { 'Conto intesa': '#0E7C74', 'Revolut': '#6B5BD6', 'Deposito Trade Rep': '#4E6A8A', 'PAC FINECO': '#2F6FDB', 'Contanti': '#B7791F' };
+const COL = { 'PAC FINECO': 'var(--c1)', 'Contanti': 'var(--c2)', 'Conto intesa': 'var(--c3)', 'Revolut': 'var(--c4)', 'Deposito Trade Rep': 'var(--c5)' };
 const SUB = { 'Conto intesa': 'Conto corrente', 'Revolut': 'Conto', 'Deposito Trade Rep': 'Conto deposito', 'PAC FINECO': 'Investimenti', 'Contanti': 'In tasca' };
 const eur0 = n => (+n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const dm = ms => new Date(ms).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
@@ -304,22 +314,36 @@ const hdr = (t, s, r = '') => `<header class="top"><button class="ibtn" data-a="
 const segnoE = d => (d < 0 ? '−' : '+') + eur(Math.abs(d));
 const val = (c, sd) => mv(c) ?? sd[c.n];
 
-// Punti del saldo nel periodo (g giorni, 0 = da sempre): scalati 0-100 per il grafico a gradini.
+// Saldo nel periodo (g giorni, 0 = da sempre) letto in 13 istanti e disegnato come curva, scalato 0-100.
+// shortcut: un picco che nasce e sparisce tra due istanti non si vede; per vederlo, scegliere un periodo più corto.
 function curva(st, g) {
   const fine = Date.now(), p = st.pts.map(([t, b]) => [new Date(t).getTime(), b]);
   const ini = g ? fine - g * 864e5 : (p.length ? Math.min(p[0][0], fine - 864e5) : fine - 30 * 864e5);
-  let b0 = st.start; for (const [t, b] of p) if (t <= ini) b0 = b;
-  const q = [[ini, b0], ...p.filter(([t]) => t > ini && t <= fine)], fin = q[q.length - 1][1];
-  q.push([fine, fin]);
-  const v = q.map(x => x[1]), hi0 = Math.max(...v), lo0 = Math.min(...v), pad = (hi0 - lo0) * .08 || Math.max(Math.abs(hi0) * .02, 1), hi = hi0 + pad, lo = lo0 >= 0 ? Math.max(0, lo0 - pad) : lo0 - pad;
+  const saldo = t => { let b = st.start; for (const [u, v] of p) { if (u > t) break; b = v; } return b; };
+  const q = Array.from({ length: 13 }, (_, i) => { const t = ini + (fine - ini) * i / 12; return [t, saldo(t)]; });
+  const b0 = q[0][1], fin = q[12][1], v = q.map(x => x[1]), hi0 = Math.max(...v), lo0 = Math.min(...v), pad = (hi0 - lo0) * .08 || Math.max(Math.abs(hi0) * .02, 1), hi = hi0 + pad, lo = lo0 >= 0 ? Math.max(0, lo0 - pad) : lo0 - pad;
   const X = t => (t - ini) / (fine - ini) * 100, Y = b => (hi - b) / (hi - lo) * 100;
-  let d = `M${X(q[0][0])} ${Y(q[0][1])}`; for (const [t, b] of q.slice(1)) d += `H${X(t).toFixed(2)}V${Y(b).toFixed(2)}`;
-  return { ini, fine, b0, fin, hi, lo, X, Y, d };
+  return { ini, fine, b0, fin, hi, lo, X, Y, d: Calc.morbida(q.map(([t, b]) => [X(t), Y(b)])) };
 }
-const linea = (d, sw) => `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${d}V100H0Z" fill="var(--ac)" opacity=".12" stroke="none"/><path d="${d}" fill="none" stroke="var(--ac)" stroke-width="${sw}" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+const linea = (d, sw) => `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><defs><linearGradient id="sfuma" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--ac);stop-opacity:.28"/><stop offset="1" style="stop-color:var(--ac);stop-opacity:0"/></linearGradient></defs><path d="${d}V100H0Z" fill="url(#sfuma)" stroke="none"/><path d="${d}" fill="none" stroke="var(--ac)" stroke-width="${sw}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+
+// Ciambella: it = [{ v, col, attr }], sel = fetta evidenziata. Fette separate da un taglio netto, percentuale scritta su quelle grandi.
+function ciambella(it, sel) {
+  const tot = it.reduce((t, x) => t + x.v, 0) || 1, R = 39, C = 2 * Math.PI * R;
+  const pt = (f, r) => [50 + r * Math.sin(f * 2 * Math.PI), 50 - r * Math.cos(f * 2 * Math.PI)].map(v => v.toFixed(2));
+  let off = 0, fette = '', sopra = '';
+  it.forEach((x, i) => {
+    const q = x.v / tot;
+    fette += `<circle cx="50" cy="50" r="${R}" style="stroke:${x.col};stroke-width:${sel === i ? 22 : 18};opacity:${sel == null || sel === i ? 1 : .35}" stroke-linecap="butt" stroke-dasharray="${q * C} ${C}" stroke-dashoffset="${-off * C}" transform="rotate(-90 50 50)" ${x.attr}/>`;
+    if (it.length > 1) sopra += `<line x1="${pt(off, 27)[0]}" y1="${pt(off, 27)[1]}" x2="${pt(off, 51)[0]}" y2="${pt(off, 51)[1]}" style="stroke:var(--s1);stroke-width:1.6"/>`;
+    if (q >= .07) { const [a, b] = pt(off + q / 2, R); sopra += `<text x="${a}" y="${b}" text-anchor="middle" dominant-baseline="central" style="fill:#fff;stroke:rgba(0,0,0,.45);stroke-width:1.4;paint-order:stroke;font-size:6px;font-weight:700">${Math.round(q * 100)}%</text>`; }
+    off += q;
+  });
+  return `<svg viewBox="-2 -2 104 104" width="220" height="220">${fette}<g style="pointer-events:none">${sopra}</g></svg>`;
+}
 const variaz = (b0, fin) => { const delta = fin - b0; return { delta, pct: Math.abs(b0) >= 50 ? Math.abs(delta / b0 * 100).toFixed(1).replace('.', ',') + '%' : '' }; };
 
-// Scheda saldo con variazione, periodo e grafico a gradini del saldo reale (st = Calc.storico).
+// Scheda saldo con variazione, periodo e grafico del saldo reale (st = Calc.storico).
 function grafico(st, titolo, bal) {
   const testo = PER[ui.per][2], { ini, fine, b0, fin, hi, lo, Y, d } = curva(st, PER[ui.per][1]);
   const { delta, pct } = variaz(b0, fin);
@@ -408,14 +432,13 @@ function pacPage() {
 function patrimonio() {
   const cs = S.cfg.conti, sd = Calc.saldi(S.m, cs), tot = cs.reduce((t, c) => t + val(c, sd), 0), inv = val(cs.find(c => c.n === 'PAC FINECO'), sd), liq = tot - inv;
   const pos = cs.filter(c => val(c, sd) > 0).sort((a, b) => val(b, sd) - val(a, sd)), tp = pos.reduce((t, c) => t + val(c, sd), 0), pc = v => (tp ? v / tp * 100 : 0);
-  let off = 0;
-  const arcs = pos.map(c => { const p = pc(val(c, sd)), s = Math.max(p - .8, 0), r = `<circle cx="18" cy="18" r="15.9155" fill="none" stroke="${COL[c.n] || '#5E7A75'}" stroke-width="5" stroke-dasharray="${s} ${100 - s}" stroke-dashoffset="${-off}" class="go" data-a="det" data-n="${esc(c.n)}"/>`; off += p; return r; }).join('');
+  const anello = ciambella(pos.map(c => ({ v: val(c, sd), col: COL[c.n] || '#5E7A75', attr: `class="go" data-a="det" data-n="${esc(c.n)}"` })));
   const w = tot > 0 ? Math.max(0, Math.min(100, liq / tot * 100)) : 0;
   return hdr('Patrimonio', 'Tutti i conti, titoli compresi') + `<div class="grid" style="margin-top:8px"><div>
   <div class="card">${grafico(Calc.storico(S.m, cs), 'Patrimonio', tot)}<div class="note" style="margin-top:12px">Il grafico usa il versato su Fineco; il totale in alto usa il valore di mercato se impostato.</div></div>
   </div><div>
   <div class="card"><div class="ch"><span class="h">Dove sono i soldi</span><span class="mu">tocca un conto</span></div>
-    <div style="position:relative;width:220px;height:220px;margin:6px auto 8px"><svg viewBox="0 0 36 36" width="220" height="220" style="transform:rotate(-90deg)">${arcs}</svg>
+    <div style="position:relative;width:220px;height:220px;margin:6px auto 8px">${anello}
     <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 44px;pointer-events:none"><div style="font-size:21px;font-weight:700;letter-spacing:-.02em">${eur0(tot)}</div><div class="mu">patrimonio</div></div></div>
     ${pos.map(c => `<div class="row" data-a="det" data-n="${esc(c.n)}"><span style="width:14px;height:14px;border-radius:5px;flex:none;background:${COL[c.n] || '#5E7A75'}"></span><span class="c"><b>${esc(c.l)}</b></span><div class="a"><b>${eur(val(c, sd))}</b><small>${pc(val(c, sd)).toFixed(1).replace('.', ',')}%</small></div>${svg(IC.next, 18)}</div>`).join('')}</div>
   <div class="card"><div class="ch"><span class="h">Liquidi e investiti</span></div>
@@ -442,11 +465,11 @@ function confrontoCard() {
 async function confronta() {
   if (!S.cfg.url) return alert('Foglio non collegato');
   try {
-    const { rows } = await api({ a: 'dump' }), byRow = new Map(S.m.filter(m => m.row).map(m => [m.row, m])), inF = new Set(rows.map(r => r.row)), diff = [];
+    const { rows } = await api({ a: 'dump' }), byId = new Map(S.m.map(m => [m.id, m])), inF = new Set(rows.map(r => r.id)), diff = [];
     const q = x => JSON.stringify([x.t.slice(0, 16), x.tipo, (x.cat || '').trim(), x.desc || '', Math.round(x.amt * 100), x.conto]);
     let uguali = 0;
-    for (const r of rows) { const m = byRow.get(r.row); if (!m) diff.push(['Solo nel foglio', r]); else if (q(m) !== q(r)) diff.push(['Diversa', m]); else uguali++; }
-    for (const m of S.m) if (!m.row || !inF.has(m.row)) diff.push([m.dirty || !m.row ? 'Da sincronizzare' : 'Solo nell\'app', m]);
+    for (const r of rows) { const m = byId.get(r.id); if (!m) diff.push(['Solo nel foglio', r]); else if (q(m) !== q(r)) diff.push(['Diversa', m]); else uguali++; }
+    for (const m of S.m) if (!inF.has(m.id)) diff.push([m.dirty ? 'Da sincronizzare' : 'Solo nell\'app', m]);
     S.conf = { quando: new Date().toLocaleString('it-IT'), app: S.m.length, foglio: rows.length, uguali, tot: diff.length, diff: diff.slice(0, 12) };
     save();
   } catch (e) { alert('Confronto fallito: ' + e.message); }
@@ -488,6 +511,15 @@ function catList(tipo, cur) {
 const nuovaCat = c => { if (c && !S.cfg.cat.includes(c)) S.cfg.cat.push(c); };
 const contiN = () => S.cfg.conti.map(c => [c.n, c.l]);
 
+// Categoria cambiata a mano: se confermi diventa una regola, in testa così batte quelle generiche (vale anche per Apple Pay e PayPal).
+function impara(desc, cat) {
+  const t = (desc || '').replace(/\s*\(importo ricevuto.*$/, '').trim();
+  if (t.length < 3 || !cat || !confirm(`Usare sempre «${cat}» per «${t}»?`)) return;
+  const k = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  S.cfg.reg = [[k, cat], ...S.cfg.reg.filter(r => r[0].toLowerCase() !== k.toLowerCase())];
+  save();
+}
+
 function movForm(old) {
   const [da, a] = old && old.tipo === 'TRASFERIMENTO' ? old.conto.split(' → ') : [S.cfg.conti[0].n, S.cfg.conti[4].n];
   const v0 = old ? { ...old, da, a } : { tipo: 'SPESE', t: nowIso(), amt: '', cat: '', desc: '', conto: S.cfg.conti[0].n, da, a };
@@ -504,8 +536,9 @@ function movForm(old) {
       nuovaCat(m.cat);
       S.m = old ? S.m.map(x => x.id === old.id ? m : x) : [...S.m, m];
       save();
+      if (old && m.tipo === 'SPESE' && m.cat !== old.cat) impara(m.desc, m.cat);
     },
-    old && { l: 'Elimina', f: () => { if (old.row) S.del.push(old.row); S.m = S.m.filter(x => x.id !== old.id); save(); } });
+    old && { l: 'Elimina', f: () => { S.del.push(old.sid || !old.row ? { id: old.id } : old.row); S.m = S.m.filter(x => x.id !== old.id); save(); } });
 }
 
 function pianForm(p) {
@@ -519,7 +552,9 @@ function pianForm(p) {
 
 // ---------- azioni ----------
 const A = {
-  tab: e => { if (ui.tab !== e.dataset.t) ui.prev = ui.tab; ui.tab = e.dataset.t; ui.det = null; render(); scrollTo(0, 0); },
+  tab: e => { if (ui.tab !== e.dataset.t) ui.prev = ui.tab; ui.tab = e.dataset.t; ui.det = null; ui.cat = ui.q = ''; render(); scrollTo(0, 0); },
+  cat: e => { ui.prev = ui.tab; ui.tab = 'mov'; ui.cat = e.dataset.c; ui.q = ui.conto = ''; render(); scrollTo(0, 0); },
+  nocat: () => { ui.cat = ''; render(); }, zeri: () => { ui.zeri ^= 1; render(); },
   inv: () => vai({ k: 'conto', n: 'PAC FINECO' }),
   det: e => vai({ k: 'conto', n: e.dataset.n }), pat: () => vai({ k: 'pat' }), pac: () => vai({ k: 'pac' }),
   back: () => vai(ui.det.k === 'pac' ? { k: 'conto', n: 'PAC FINECO' } : null),
@@ -564,6 +599,7 @@ function cartaForm(k) {
     d => { if (k) delete S.cfg.carte[k]; S.cfg.carte[d.k] = d.c; save(); }, k && { l: 'Elimina', f: () => { delete S.cfg.carte[k]; save(); } });
 }
 document.addEventListener('click', e => { const t = e.target.closest('[data-a]'); if (t && t.tagName !== 'SELECT') A[t.dataset.a](t); });
+document.addEventListener('input', e => { if (e.target.id === 'cerca') { ui.q = e.target.value; $('#ris').innerHTML = listaMov(); } }); // ridisegno solo i risultati: il campo resta attivo
 document.addEventListener('change', e => { if (e.target.dataset.a === 'fc') A.fc(e.target); });
 $('#file').onchange = async e => {
   try { const j = JSON.parse(await e.target.files[0].text()); if (!j.m || !j.cfg) throw 0; if (confirm('Sostituire tutti i dati con il file?')) { S = j; save(); } } catch { alert('File non valido'); }
@@ -578,27 +614,41 @@ async function api(b) {
   return j;
 }
 let busy = 0;
-async function sync(manuale) {
+async function sync(manuale, forza) {
   if (!S.cfg.url || busy) return;
   busy = 1;
   try {
-    while (S.del.length) { await api({ a: 'del', row: S.del[0] }); S.del.shift(); } // tolgo la riga dalla coda solo dopo che il foglio l'ha cancellata
+    if (S.m.some(m => !m.sid) && !localStorage[KEY + '.bak']) localStorage[KEY + '.bak'] = JSON.stringify(S); // copia prima del passaggio ai codici
+    const orfani = S.m.filter(m => !m.sid && !m.row && !m.dirty); // mai arrivati sul foglio: li invio, non li scarto
+    if (orfani.length <= 10) orfani.forEach(m => m.dirty = 1); // di più potrebbero essere doppioni di un vecchio import: decide la domanda qui sotto
+    while (S.del.length) { const d = S.del[0]; await api(typeof d === 'number' ? { a: 'del', row: d } : { a: 'del', id: d.id }); S.del.shift(); } // tolgo dalla coda solo dopo che il foglio ha cancellato
     for (const m of S.m.filter(x => x.dirty)) {
       const body = { tipo: m.tipo, cat: m.cat, desc: m.desc, amt: m.amt, conto: m.conto, t: m.t };
-      if (m.row) await api({ a: 'set', row: m.row, m: body }); else m.row = (await api({ a: 'add', m: body })).row;
+      if (m.sid) await api({ a: 'set', id: m.id, m: body });
+      else if (m.row) await api({ a: 'set', row: m.row, m: body }); // modifica rimasta in coda dalla versione precedente
+      else await api({ a: 'add', m: { ...body, id: m.id } });
       delete m.dirty;
     }
-    const dump = await api({ a: 'dump' }), noti = new Set(S.m.map(m => m.row));
-    const nuovi = dump.rows.filter(r => !noti.has(r.row)).map(r => ({ ...r, id: 'r' + r.row }));
-    if (!S.m.length && dump.cfg) S.cfg = { ...S.cfg, ...dump.cfg, url: S.cfg.url, key: S.cfg.key }; // primo avvio: prendo la configurazione dal foglio
+    const dump = await api({ a: 'dump' });
+    if (dump.rows.some(r => !r.id)) throw new Error('lo script del foglio non è aggiornato');
+    const { lista, persi } = Calc.unisci(S.m, dump.rows, S.del);
+    // Protezione: un foglio vuoto o molto più corto non svuota il telefono senza conferma.
+    if (!forza && (persi > 10 || (!dump.rows.length && S.m.some(m => !m.dirty)))) {
+      if (manuale && confirm(`Il foglio ha ${persi} movimenti in meno dell'app. Li tolgo anche dall'app?`)) { busy = 0; return sync(true, true); }
+      throw new Error(`il foglio ha ${persi} movimenti in meno: premi Sincronizza ora per decidere`);
+    }
+    // Configurazione: se qui non è cambiata dall'ultima volta vale quella del foglio (modifiche dall'altro dispositivo), altrimenti la mando.
+    const primo = !S.m.length;
     if (dump.cfg) for (const k of ['etf', 'liq']) if (S.cfg[k] == null && dump.cfg[k] != null) S.cfg[k] = dump.cfg[k];
-    S.m.push(...nuovi);
-    nuovi.forEach(m => nuovaCat(m.cat));
-    const { url, key, ...cfg } = S.cfg;
-    await api({ a: 'cfg', cfg });
+    if (dump.cfg && (primo || S.cfgSync === Calc.firma(S.cfg))) S.cfg = { ...S.cfg, ...dump.cfg, url: S.cfg.url, key: S.cfg.key };
+    else { const { url, key, ...cfg } = S.cfg; await api({ a: 'cfg', cfg }); }
+    const prima = new Set(S.m.map(m => m.id)), nuovi = lista.filter(m => !prima.has(m.id)).length;
+    S.m = lista;
+    lista.forEach(m => nuovaCat(m.cat));
+    S.cfgSync = Calc.firma(S.cfg); // dopo le categorie nuove, altrimenti al giro dopo sembrano una modifica mia
     S.sync = new Date().toLocaleString('it-IT'); S.err = ''; save();
     await quote();
-    if (manuale) alert(nuovi.length ? `Importati ${nuovi.length} movimenti dal foglio.` : 'Tutto allineato.');
+    if (manuale) alert(nuovi && !persi ? `Importati ${nuovi} movimenti dal foglio.` : 'Tutto allineato.');
   } catch (err) { S.err = err.message; save(); if (manuale) alert('Sincronizzazione fallita: ' + err.message); }
   busy = 0;
 }
