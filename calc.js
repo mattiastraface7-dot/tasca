@@ -82,6 +82,26 @@ const Calc = (() => {
     }, `M${f(p[0][0])} ${f(p[0][1])}`);
   };
 
-  return { effetti, saldi, storico, flusso, unisci, firma, morbida };
+
+  // Categoria → [classe colore, icona] predefiniti, dal nome (la scelta fatta in Altro > Categorie ha la precedenza). null se nessuna regola combacia.
+  const CAT_DEF = [[/affitt|alloggi/i, 'k-aff', 'key'], [/benzin|carburant/i, 'k-veh', 'fuel'], [/veicol|autostrad/i, 'k-veh', 'car'], [/regal/i, 'k-reg', 'gift'], [/vacanz|viagg|hotel|treno/i, 'k-vac', 'plane'],
+    [/ristor|bar\b|caff|fast/i, 'k-rist', 'fork'], [/casa|giardin/i, 'k-casa', 'home'], [/bolletta|utenz|luce|\bgas\b|internet/i, 'k-cont', 'zap'], [/aliment|spesa/i, 'k-spesa', 'cart'],
+    [/stipend|entrat|rimbors|bonifico/i, 'k-ent', 'down'], [/emergenz/i, 'k-tr', 'shield'], [/^pac|risparm|fondo|interess/i, 'k-tr', 'pig'], [/abbonam/i, 'k-alt', 'sync'],
+    [/salute|farmac/i, 'k-vac', 'heart'], [/elettron|informat|telefon|tecnolog/i, 'k-el', 'laptop'], [/abbigl|vestit|scarp|moda/i, 'k-abb', 'shirt'], [/acquist|shopping|negozi/i, 'k-acq', 'bag'],
+    [/svago|cinema|giochi|spettacol|tempo libero|hobby/i, 'k-svg', 'game'], [/istruz|scuola|libri|corso|univers/i, 'k-istr', 'book'], [/trasport|autobus|metro|taxi/i, 'k-trn', 'train'],
+    [/trasferim/i, 'k-alt', 'swap'], [/altro|varie/i, 'k-alt', 'tag']];
+  const catDef = nome => { const x = CAT_DEF.find(r => r[0].test(nome || '')); return x ? [x[1], x[2]] : null; };
+
+  // Tastierino dell'importo: `a` è il testo digitato ("12,5"), `t` un tasto ("0"-"9", ",", "<" = cancella). Al massimo due decimali.
+  const tastiera = (a, t) => {
+    if (t === '<') return a.slice(0, -1);
+    if (t === ',') return a.includes(',') ? a : (a || '0') + ',';
+    if (!/^\d$/.test(t)) return a;
+    if (a.includes(',') ? a.split(',')[1].length >= 2 : a.length >= 7) return a;
+    return a === '0' ? t : a + t;
+  };
+  const importo = a => +String(a).replace(',', '.') || 0;
+
+  return { effetti, saldi, storico, flusso, unisci, firma, morbida, catDef, tastiera, importo };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

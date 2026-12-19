@@ -44,3 +44,28 @@ seg.forEach(([, c1, , c2, x, y], i) => {
   for (let t = 0; t <= 1; t += .05) { const v = (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * c1 + 3 * (1 - t) * t ** 2 * c2 + t ** 3 * b; assert(v >= Math.min(a, b) - .01 && v <= Math.max(a, b) + .01, `fuori intervallo nel tratto ${i}`); }
 });
 console.log('ok curva');
+
+// Tastierino dell'importo.
+const { tastiera, importo, catDef } = require('./calc.js');
+const digita = s => [...s].reduce((a, t) => tastiera(a, t), '');
+assert.strictEqual(digita('1485'), '1485');
+assert.strictEqual(digita('14,85'), '14,85');
+assert.strictEqual(digita('14,855'), '14,85');       // massimo due decimali
+assert.strictEqual(digita('0005'), '5');              // niente zeri iniziali
+assert.strictEqual(digita(',5'), '0,5');
+assert.strictEqual(digita('1,2,3'), '1,23');          // una sola virgola
+assert.strictEqual(digita('12<<<'), '');
+assert.strictEqual(digita('12345678'), '1234567');    // massimo 7 cifre intere
+assert.strictEqual(importo('14,85'), 14.85);
+assert.strictEqual(importo(''), 0);
+assert.strictEqual(importo('0,'), 0);
+console.log('ok tastierino');
+
+// Ogni categoria di partenza ha un'icona; quelle di prima mantengono il colore di prima.
+const DEF_CAT = ['alimentari', 'Benzina', 'veicolo', 'Abbonamenti', 'Bar, Caffè, ristorante', 'Salute', 'elettronica e accessori', 'Acquisti ', 'Stipendio', 'Regali', 'PAC', 'Fondo di Emergenza', 'Affitto'];
+for (const c of DEF_CAT) assert.ok(catDef(c), 'senza icona: ' + c);
+assert.deepStrictEqual(catDef('alimentari'), ['k-spesa', 'cart']);
+assert.deepStrictEqual(catDef('Benzina'), ['k-veh', 'fuel']);
+assert.deepStrictEqual(catDef('Acquisti '), ['k-acq', 'bag']);
+assert.strictEqual(catDef('Qualcosa di nuovo'), null);
+console.log('ok icone categorie');
