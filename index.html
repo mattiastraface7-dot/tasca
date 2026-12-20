@@ -136,7 +136,7 @@ if (!S.cfg.reg.length && !S.cfg.regInit) {
     ['netflix|spotify|claude|anthropic|apple.com', 'Abbonamenti'], ['bar|caff|ristorante|pizz|sushi|gelat|mcdonald|burger|osteria', 'Bar, Caffè, ristorante'], ['farmacia|tigot', 'Salute'], ['amazon|aliexpress', 'elettronica e accessori']];
   localStorage[KEY] = JSON.stringify(S);
 }
-let ui = { sel: null, det: null, per: 1, n: 15, tab: 'home', mese: new Date().toISOString().slice(0, 7), fl: new Date().toISOString().slice(0, 7), conto: '', cat: '', q: '' };
+let ui = { hide: localStorage['tasca.hide'] === '1', sel: null, det: null, per: 1, n: 15, tab: 'home', mese: new Date().toISOString().slice(0, 7), fl: new Date().toISOString().slice(0, 7), conto: '', cat: '', q: '' };
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -214,6 +214,8 @@ const IC = {
   percent: 'M19 5L5 19 M4 6.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0 M15 17.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0',
   bksp: 'M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z M0 0m12 9 6 6 M0 0m18 9-6 6',
   wand: 'M0 0m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72 M0 0m14 7 3 3 M5 6v4 M19 14v4 M10 2v2 M7 8H3 M21 16h-4 M11 3H9',
+  eye: 'M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0 M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+  eyeoff: 'M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49 M14.084 14.158a3 3 0 0 1-4.242-4.242 M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143 M0 0m2 2 20 20',
   warn: 'M12 9v4 M12 17h.01 M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'
 };
 const svg = (p, n = 22) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
@@ -237,8 +239,8 @@ const rigaMov = m => { const cs = catStyle(m.tipo === 'TRASFERIMENTO' ? 'Trasfer
 
 function hero(sd) {
   const cs = S.cfg.conti, { ini, fine, b0, fin, Y, d } = curva(Calc.storico(S.m, cs), 30), { delta, pct } = variaz(b0, fin);
-  return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div class="lbl">Patrimonio totale</div><div class="big" style="margin-top:6px">${eur(cs.reduce((t, c) => t + (mv(c) ?? sd[c.n]), 0))}</div></div>${pct ? `<span class="pill ${delta >= 0 ? 'pos' : 'neg'}">${delta >= 0 ? '+' : '−'}${pct}</span>` : ''}</div>
-  <div class="mu" style="margin-top:4px">${segnoE(delta)} nell'ultimo mese</div>
+  return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div class="lbl">Patrimonio totale</div><div class="big" style="margin-top:6px">${eurS(cs.reduce((t, c) => t + (mv(c) ?? sd[c.n]), 0))}</div></div>${pct ? `<span class="pill ${delta >= 0 ? 'pos' : 'neg'}">${delta >= 0 ? '+' : '−'}${pct}</span>` : ''}</div>
+  <div class="mu" style="margin-top:4px">${segnoES(delta)} nell'ultimo mese</div>
   <div class="plot" style="height:84px;margin:14px 6px 0 6px">${linea(d, 2)}<span class="dot" style="left:100%;top:${Y(fin)}%"></span></div><div class="xl" style="margin:8px 6px 0 6px"><span>${dm(ini)}</span><span>oggi</span></div>`;
 }
 function home() {
@@ -248,12 +250,12 @@ function home() {
   if (altre) top.push(['Altre categorie', altre]);
   const max = top[0] ? top[0][1] : 1, rec = [...S.m].sort((a, b) => b.t.localeCompare(a.t)).slice(0, 4);
   const val = c => mv(c) ?? sd[c.n];
-  return `<header class="top"><svg width="40" height="40" viewBox="0 0 64 64" role="img" aria-label="Tasca" style="stroke:none"><rect width="64" height="64" rx="16" fill="#0E5A58"/><circle cx="32" cy="20" r="8" fill="#E2A32E"/><path d="M16 27h32a3 3 0 0 1 3 3v8c0 8.3-6.7 15-15 15h-8c-8.3 0-15-6.7-15-15v-8a3 3 0 0 1 3-3z" fill="#0E5A58" stroke="#E2A32E" stroke-width="3.5" stroke-linejoin="round"/><path d="M21 34h22" stroke="#E2A32E" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 5"/></svg><h1>Tasca</h1><button class="ibtn" data-a="sync" aria-label="Sincronizza">${svg(IC.sync)}</button></header>
+  return `<header class="top"><svg width="40" height="40" viewBox="0 0 64 64" role="img" aria-label="Tasca" style="stroke:none"><rect width="64" height="64" rx="16" fill="#0E5A58"/><circle cx="32" cy="20" r="8" fill="#E2A32E"/><path d="M16 27h32a3 3 0 0 1 3 3v8c0 8.3-6.7 15-15 15h-8c-8.3 0-15-6.7-15-15v-8a3 3 0 0 1 3-3z" fill="#0E5A58" stroke="#E2A32E" stroke-width="3.5" stroke-linejoin="round"/><path d="M21 34h22" stroke="#E2A32E" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 5"/></svg><h1>Tasca</h1>${occhio()}<button class="ibtn" data-a="sync" aria-label="Sincronizza">${svg(IC.sync)}</button></header>
   <div class="mu" style="margin:0 4px 14px">${new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase())} · ${S.err ? `<span class="neg">sincronizzazione fallita (vedi Altro)</span>` : S.sync ? 'aggiornato alle ' + esc(S.sync.split(', ')[1]?.slice(0, 5) || S.sync) : 'non ancora sincronizzato'}</div>
   <div class="grid"><div>
   <div class="card go" data-a="pat" style="display:block">${hero(sd)}</div>
   <div class="ch" style="padding:0 4px"><span class="h">Conti</span></div>
-  <div class="duo">${S.cfg.conti.map(c => { const cs = contoStyle(c.n); return `<div class="card go" data-a="det" data-n="${esc(c.n)}"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div><div class="mu">${esc(c.l)}</div><div style="font-size:18px;font-weight:700;letter-spacing:-.01em;margin-top:2px">${eur(val(c))}</div>${mv(c) == null ? '' : `<div class="${mv(c) >= sd[c.n] ? 'pos' : 'neg'}" style="font-size:13px;margin-top:2px">versato ${eur(sd[c.n])} · ${mv(c) >= sd[c.n] ? '+' : ''}${eur(mv(c) - sd[c.n])}</div>`}</div></div>`; }).join('')}</div>
+  <div class="duo">${S.cfg.conti.map(c => { const cs = contoStyle(c.n); return `<div class="card go" data-a="det" data-n="${esc(c.n)}"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div><div class="mu">${esc(c.l)}</div><div style="font-size:18px;font-weight:700;letter-spacing:-.01em;margin-top:2px">${eurS(val(c))}</div>${mv(c) == null ? '' : `<div class="${mv(c) >= sd[c.n] ? 'pos' : 'neg'}" style="font-size:13px;margin-top:2px">versato ${eurS(sd[c.n])} · ${mv(c) >= sd[c.n] ? '+' : ''}${eurS(mv(c) - sd[c.n])}</div>`}</div></div>`; }).join('')}</div>
   </div><div>
   <div class="card"><div class="ch"><span class="h">Spese</span></div>${meseNav()}
     <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px"><span class="neg" style="font-size:26px;font-weight:700;letter-spacing:-.02em">${eur(sp)}</span><span class="mu">entrate ${eur(en)}</span></div>
@@ -332,7 +334,7 @@ function categorie() {
   <div class="card" style="padding:4px 16px">${elencoCat().map(([c, n]) => { const cs = catStyle(c); return `<div class="row" data-a="cate" data-c="${esc(c)}"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div class="c"><b>${esc(c)}</b><small>${n} moviment${n === 1 ? 'o' : 'i'}</small></div>${svg(IC.next, 18)}</div>`; }).join('') || vuoto('Nessuna categoria', IC.grid)}</div>
   <button class="btn p" data-a="cnew">+ Nuova categoria</button>`;
 }
-const conti = () => `${sez('Conti')}<div class="card" style="padding:4px 16px">${S.cfg.conti.map(x => { const cs = contoStyle(x.n); return `<div class="row" data-a="conto" data-n="${esc(x.n)}"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div class="c"><b>${esc(x.l)}</b><small>iniziale ${eur(x.iniz)}${x.dal ? ' dal ' + x.dal : ''}</small></div></div>`; }).join('')}</div>`;
+const conti = () => `${sez('Conti')}<div class="card" style="padding:4px 16px">${S.cfg.conti.map(x => { const cs = contoStyle(x.n); return `<div class="row" data-a="conto" data-n="${esc(x.n)}"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div class="c"><b>${esc(x.l)}</b><small>iniziale ${eurS(x.iniz)}${x.dal ? ' dal ' + x.dal : ''}</small></div></div>`; }).join('')}</div>`;
 const regole = () => `${sez('Regole automatiche')}<div class="card"><small>Se la descrizione contiene la parola → categoria (valgono per i pagamenti Apple Pay e PayPal).</small>
   ${S.cfg.reg.map((r, i) => `<div class="r" data-a="reg" data-i="${i}"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}<button class="btn" data-a="regnew">+ Regola</button></div>`;
 const carte = () => `${sez('Carte → conto')}<div class="card">${Object.entries(S.cfg.carte).map(([k, v]) => `<div class="r" data-a="carta" data-k="${esc(k)}"><span>${esc(k)}</span><b>${esc(nomeConto(v))}</b></div>`).join('')}<button class="btn" data-a="cartanew">+ Carta</button></div>`;
@@ -383,25 +385,25 @@ function fincoDet() {
   const pac = S.m.filter(m => m.tipo === 'RISPARMI' && m.conto === 'PAC FINECO').sort((a, b) => b.t.localeCompare(a.t));
   const g = F.g;
   return hdr('Fineco', `Dossier titoli · ${F.E.length} ETF`, `<button class="ibtn" data-a="fref" aria-label="Aggiorna ora">${svg(IC.sync)}</button>`) + `<div class="grid" style="margin-top:8px"><div>
-  <div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div class="lbl">Valore del portafoglio</div><div class="big" style="margin-top:6px">${eur(F.tot)}</div></div><span class="pill ${g >= 0 ? 'pos' : 'neg'}">${pc2(F.pct)}</span></div>
-    <div style="margin-top:8px"><b class="${g >= 0 ? 'pos' : 'neg'}">${segnoE(g)}</b> <span class="mu">lordo sul costo d'acquisto</span></div>
-    <div class="mu" style="margin-top:2px">${eur(F.netto)} netto stimato${g > 0 ? ', dopo il 26%' : ' (nessuna imposta con perdita)'}</div>
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div class="lbl">Valore del portafoglio</div><div class="big" style="margin-top:6px">${eurS(F.tot)}</div></div><span class="pill ${g >= 0 ? 'pos' : 'neg'}">${pc2(F.pct)}</span></div>
+    <div style="margin-top:8px"><b class="${g >= 0 ? 'pos' : 'neg'}">${segnoES(g)}</b> <span class="mu">lordo sul costo d'acquisto</span></div>
+    <div class="mu" style="margin-top:2px">${eurS(F.netto)} netto stimato${g > 0 ? ', dopo il 26%' : ' (nessuna imposta con perdita)'}</div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:14px" class="mu"><span style="width:8px;height:8px;border-radius:50%;background:${S.pxErr || !S.pxT ? 'var(--sp)' : 'var(--en)'};flex:none"></span>${S.pxErr ? 'Prezzi non aggiornati: ' + esc(S.pxErr) : S.pxT ? 'Prezzi di mercato · ultimo dato ' + quando : 'Prezzi non ancora aggiornati'}</div></div>
   <div class="card"><div class="ch"><span class="h">Composizione</span><span class="mu">tocca per evidenziare</span></div>
     <div style="position:relative;width:220px;height:220px;margin:6px auto 8px">${anello}
-    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 44px;pointer-events:none"><div style="font-size:21px;font-weight:700;letter-spacing:-.02em">${eur(sel == null ? F.tot : it[sel].v)}</div><div class="mu">${sel == null ? 'totale' : esc(it[sel].n)}</div></div></div>
-    ${it.map((x, i) => `<div class="row" data-a="fsel" data-i="${i}" style="min-height:56px"><span style="width:14px;height:14px;border-radius:5px;flex:none;background:${COLF[i % 4]}"></span><span class="c"><b>${esc(x.n)}</b></span><div class="a"><b>${eur(x.v)}</b><small>${pc1(x.v / somma * 100)}</small></div></div>`).join('')}</div>
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 44px;pointer-events:none"><div style="font-size:21px;font-weight:700;letter-spacing:-.02em">${eurS(sel == null ? F.tot : it[sel].v)}</div><div class="mu">${sel == null ? 'totale' : esc(it[sel].n)}</div></div></div>
+    ${it.map((x, i) => `<div class="row" data-a="fsel" data-i="${i}" style="min-height:56px"><span style="width:14px;height:14px;border-radius:5px;flex:none;background:${COLF[i % 4]}"></span><span class="c"><b>${esc(x.n)}</b></span><div class="a"><b>${eurS(x.v)}</b><small>${pc1(x.v / somma * 100)}</small></div></div>`).join('')}</div>
   </div><div>
   <div class="card"><div class="ch"><span class="h">Strumenti</span></div>
-    ${F.E.map((e, i) => `<div class="row" data-a="etfed" data-i="${i}" style="min-height:72px"><span style="width:6px;align-self:stretch;margin:12px 0;border-radius:3px;flex:none;background:${COLF[i % 4]}"></span><div class="c"><b style="white-space:normal">${esc(e.n)}</b><small>${KETF[e.k] || ''} · ${e.q} quote × ${eur(e.p)}</small></div><div class="a"><b>${eur(e.v)}</b><small class="${e.g >= 0 ? 'pos' : 'neg'}">${segnoE(e.g)} · ${pc2(e.pct)}</small></div></div>`).join('')}
-    <button class="btn" data-a="etfnew">+ ETF</button><button class="btn" data-a="liqed">Liquidità ${eur(F.liq)}</button></div>
+    ${F.E.map((e, i) => `<div class="row" data-a="etfed" data-i="${i}" style="min-height:72px"><span style="width:6px;align-self:stretch;margin:12px 0;border-radius:3px;flex:none;background:${COLF[i % 4]}"></span><div class="c"><b style="white-space:normal">${esc(e.n)}</b><small>${KETF[e.k] || ''}${ui.hide ? '' : ' · ' + e.q + ' quote × ' + eurS(e.p)}</small></div><div class="a"><b>${eurS(e.v)}</b><small class="${e.g >= 0 ? 'pos' : 'neg'}">${segnoES(e.g)} · ${pc2(e.pct)}</small></div></div>`).join('')}
+    <button class="btn" data-a="etfnew">+ ETF</button><button class="btn" data-a="liqed">Liquidità ${eurS(F.liq)}</button></div>
   <div class="card"><div class="ch"><span class="h">Azioni e obbligazioni</span><span class="pill ${azp >= 80 && azp <= 90 ? 'pos' : 'neg'}">${azp >= 80 && azp <= 90 ? 'nella fascia' : 'fuori fascia'}</span></div>
     <div style="display:flex;justify-content:space-between;align-items:baseline;margin:6px 0 10px"><span style="font-size:26px;font-weight:700;letter-spacing:-.02em">${pc1(azp)} <span class="mu" style="font-size:15px;font-weight:600">azioni</span></span><span class="mu" style="font-weight:600">${pc1(100 - azp)} obbl.</span></div>
     <div style="position:relative;height:14px;border-radius:8px;background:var(--s2)"><div style="position:absolute;left:0;top:0;bottom:0;width:${azp}%;border-radius:8px 0 0 8px;background:var(--ac)"></div><div style="position:absolute;left:80%;width:10%;top:-5px;bottom:-5px;border:2px dashed var(--tx);border-radius:6px"></div></div>
     <div style="display:flex;justify-content:space-between;margin-top:8px" class="mu"><span>0%</span><span>fascia 80–90%</span><span>100%</span></div>
     <div class="note" style="margin-top:14px">Target 70/15/15: mercati sviluppati ${pc1(w('dev'))}, obbligazioni ${pc1(w('obb'))}.<br>Satellite emergenti ${pc1(w('em'))}: ${w('em') <= 20 ? 'entro la tolleranza (target 15%, tetto 20%)' : 'sopra il tetto del 20%'}.</div></div>
-  <div class="card"><div class="ch"><span class="h">Peso sul patrimonio</span></div><div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:6px 0 10px"><span style="font-size:26px;font-weight:700;letter-spacing:-.02em">${pc1(patr ? F.tot / patr * 100 : 0)} <span class="mu" style="font-size:15px;font-weight:600">del patrimonio</span></span><span class="mu">${eur(patr - F.tot)} fuori dal PAC</span></div><div class="trk"><div class="fill ac" style="width:${patr ? Math.min(100, F.tot / patr * 100) : 0}%"></div></div></div>
-  <div class="card"><div class="ch"><span class="h">Versamenti PAC</span><span class="mu">${pac.length} · ${eur(sum(pac))}</span></div>
+  <div class="card"><div class="ch"><span class="h">Peso sul patrimonio</span></div><div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:6px 0 10px"><span style="font-size:26px;font-weight:700;letter-spacing:-.02em">${pc1(patr ? F.tot / patr * 100 : 0)} <span class="mu" style="font-size:15px;font-weight:600">del patrimonio</span></span><span class="mu">${eurS(patr - F.tot)} fuori dal PAC</span></div><div class="trk"><div class="fill ac" style="width:${patr ? Math.min(100, F.tot / patr * 100) : 0}%"></div></div></div>
+  <div class="card"><div class="ch"><span class="h">Versamenti PAC</span><span class="mu">${pac.length} · ${eurS(sum(pac))}</span></div>
     ${pac.slice(0, 4).map(m => `<div class="row" data-a="edit" data-id="${m.id}"><div class="ico k-ent">${svg(IC.down)}</div><div class="c"><b>PAC Fineco</b><small>${new Date(m.t.slice(0, 10)).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}</small></div><b class="pos">${eur(m.amt)}</b></div>`).join('') || vuoto('Nessun versamento')}
     <button class="btn" data-a="pac" style="margin-top:12px;width:100%">Tutti i versamenti e proiezione</button></div>
   </div></div>`;
@@ -432,8 +434,12 @@ const SUB = { 'Conto intesa': 'Conto corrente', 'Revolut': 'Conto', 'Deposito Tr
 const eur0 = n => (+n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const dm = ms => new Date(ms).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
 const mbreve = m => new Date(m + '-15').toLocaleDateString('it-IT', { month: 'short' });
-const hdr = (t, s, r = '') => `<header class="top"><button class="ibtn" data-a="back" aria-label="Indietro">${svg(IC.back)}</button><div style="flex:1;min-width:0"><div class="h" style="font-size:20px">${esc(t)}</div><div class="mu">${esc(s)}</div></div>${r}</header>`;
+const hdr = (t, s, r = '') => `<header class="top"><button class="ibtn" data-a="back" aria-label="Indietro">${svg(IC.back)}</button><div style="flex:1;min-width:0"><div class="h" style="font-size:20px">${esc(t)}</div><div class="mu">${esc(s)}</div></div>${r}${occhio()}</header>`;
 const segnoE = d => (d < 0 ? '−' : '+') + eur(Math.abs(d));
+// Occhio: con gli importi nascosti saldi e valori dei conti diventano «••••» (movimenti, spese e budget restano visibili). Lo stato resta su questo dispositivo.
+const MASK = '••••\u00a0€';
+const eurS = n => ui.hide ? MASK : eur(n), eur0S = n => ui.hide ? MASK : eur0(n), segnoES = d => ui.hide ? MASK : segnoE(d);
+const occhio = () => `<button class="ibtn" data-a="occhio" aria-pressed="${ui.hide}" aria-label="${ui.hide ? 'Mostra gli importi' : 'Nascondi gli importi'}">${svg(ui.hide ? IC.eyeoff : IC.eye)}</button>`;
 const val = (c, sd) => mv(c) ?? sd[c.n];
 
 // Saldo nel periodo (g giorni, 0 = da sempre) letto in 13 istanti e disegnato come curva, scalato 0-100.
@@ -469,10 +475,10 @@ const variaz = (b0, fin) => { const delta = fin - b0; return { delta, pct: Math.
 function grafico(st, titolo, bal) {
   const testo = PER[ui.per][2], { ini, fine, b0, fin, hi, lo, Y, d } = curva(st, PER[ui.per][1]);
   const { delta, pct } = variaz(b0, fin);
-  return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div class="lbl">${titolo}</div><div class="big" style="margin-top:6px">${eur(bal ?? fin)}</div></div>${pct ? `<span class="pill ${delta >= 0 ? 'pos' : 'neg'}">${delta >= 0 ? '+' : '−'}${pct}</span>` : ''}</div>
-  <div class="mu" style="margin-top:4px">${segnoE(delta)} ${testo}</div>
+  return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div class="lbl">${titolo}</div><div class="big" style="margin-top:6px">${eurS(bal ?? fin)}</div></div>${pct ? `<span class="pill ${delta >= 0 ? 'pos' : 'neg'}">${delta >= 0 ? '+' : '−'}${pct}</span>` : ''}</div>
+  <div class="mu" style="margin-top:4px">${segnoES(delta)} ${testo}</div>
   <div class="chips" role="group" aria-label="Periodo">${PER.map(([l], i) => `<button class="chip ${i === ui.per ? 'on' : ''}" data-a="per" data-i="${i}">${l}</button>`).join('')}</div>
-  <div class="plot"><div class="yl" style="top:0">${eur0(hi)}</div><div class="yl" style="top:50%">${eur0((hi + lo) / 2)}</div><div class="yl" style="top:100%">${eur0(lo)}</div>
+  <div class="plot"><div class="yl" style="top:0">${eur0S(hi)}</div><div class="yl" style="top:50%">${eur0S((hi + lo) / 2)}</div><div class="yl" style="top:100%">${eur0S(lo)}</div>
   ${linea(d, 2.5)}
   <span class="dot" style="left:100%;top:${Y(fin)}%"></span></div>
   <div class="xl">${[0, 1, 2, 3, 4].map(i => `<span>${dm(ini + (fine - ini) * i / 4)}</span>`).join('')}</div>`;
@@ -516,14 +522,14 @@ function contoDet(n) {
   if (n === 'PAC FINECO') {
     const tot = cs.reduce((t, y) => t + val(y, sd), 0), dif = c.val == null ? 0 : c.val - sd[n];
     x += `<div class="card"><div class="ch"><span class="h">Valore di mercato</span></div>${c.val == null ? '<div class="mu">Non impostato. Inseriscilo in Altro › Conti per vedere guadagno o perdita.</div>'
-      : `<div class="sg"><div><div class="lbl">Valore</div><b>${eur(c.val)}</b></div><div><div class="lbl">Versato</div><b>${eur(sd[n])}</b></div><div><div class="lbl">Differenza</div><b class="${dif >= 0 ? 'pos' : 'neg'}">${segnoE(dif)}</b></div><div><div class="lbl">Sul patrimonio</div><b>${tot ? (c.val / tot * 100).toFixed(1).replace('.', ',') : 0}%</b></div></div>`}
+      : `<div class="sg"><div><div class="lbl">Valore</div><b>${eurS(c.val)}</b></div><div><div class="lbl">Versato</div><b>${eurS(sd[n])}</b></div><div><div class="lbl">Differenza</div><b class="${dif >= 0 ? 'pos' : 'neg'}">${segnoES(dif)}</b></div><div><div class="lbl">Sul patrimonio</div><b>${tot ? (c.val / tot * 100).toFixed(1).replace('.', ',') : 0}%</b></div></div>`}
       <button class="btn p" data-a="pac" style="margin-top:12px;width:100%">Versamenti PAC e proiezione</button></div>`;
   }
   if (n === 'Deposito Trade Rep') {
     const dep = S.m.filter(m => m.tipo === 'RISPARMI' && m.conto === n), isInt = m => /^interess/i.test(m.desc || ''), int = dep.filter(isInt), ver = dep.filter(m => !isInt(m)), pm = {};
     int.forEach(m => pm[m.t.slice(0, 7)] = (pm[m.t.slice(0, 7)] || 0) + m.amt);
     const mesi = Object.keys(pm).sort().slice(-6);
-    x += `<div class="card"><div class="ch"><span class="h">Versato e interessi</span></div><div class="sg"><div><div class="lbl">Versato</div><b>${eur(sum(ver))}</b><small>${ver.length} versament${ver.length === 1 ? 'o' : 'i'}</small></div><div><div class="lbl">Interessi</div><b class="pos">+${eur(sum(int))}</b><small>${int.length} accredit${int.length === 1 ? 'o' : 'i'}</small></div></div>
+    x += `<div class="card"><div class="ch"><span class="h">Versato e interessi</span></div><div class="sg"><div><div class="lbl">Versato</div><b>${eurS(sum(ver))}</b><small>${ver.length} versament${ver.length === 1 ? 'o' : 'i'}</small></div><div><div class="lbl">Interessi</div><b class="pos">+${eurS(sum(int))}</b><small>${int.length} accredit${int.length === 1 ? 'o' : 'i'}</small></div></div>
       ${mesi.length ? `<div style="margin-top:18px"><div class="lbl" style="margin-bottom:8px">Interessi per mese</div><div style="height:140px;display:flex;flex-direction:column">${barre(mesi.map(m => [mbreve(m), pm[m]]), v => v.toFixed(2).replace('.', ','))}</div></div>` : ''}</div>`;
   }
   return hdr(c.l, SUB[n] || 'Conto') + `<div class="grid" style="margin-top:8px"><div>${x}</div><div>${movConto(n)}</div></div>`;
@@ -538,15 +544,15 @@ function pacPage() {
   const fv = (r, y) => { const i = r / 12, n = y * 12; return P0 * (1 + i) ** n + pm * (((1 + i) ** n - 1) / i); };
   const mx = fv(.07, 15), line = r => Array.from({ length: 61 }, (_, i) => `${i ? 'L' : 'M'}${(i / 60 * 100).toFixed(2)} ${(100 - fv(r, i / 4) / mx * 100).toFixed(2)}`).join('');
   return hdr('Versamenti PAC', 'Registro dal foglio Spese') + `<div class="grid" style="margin-top:8px"><div>
-  <div class="card"><div class="lbl">Versato in totale</div><div class="big" style="margin-top:6px">${eur(tot)}</div><div class="mu" style="margin-top:4px">${v.length} versamenti · media ${eur(pm)} al mese</div>
+  <div class="card"><div class="lbl">Versato in totale</div><div class="big" style="margin-top:6px">${eurS(tot)}</div><div class="mu" style="margin-top:4px">${v.length} versamenti · media ${eurS(pm)} al mese</div>
     <div style="margin-top:18px;height:190px;display:flex;flex-direction:column">${barre(bars, k)}</div></div>
   <div class="card"><div class="ch"><span class="h">Tutti i versamenti</span><span class="mu">${v.length}</span></div>${v.map(m => `<div class="row" data-a="edit" data-id="${m.id}"><div class="ico s k-ent">${svg(IC.down, 20)}</div><div class="c"><b>PAC Fineco</b><small>${new Date(m.t.slice(0, 10)).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}</small></div><b class="pos">${eur(m.amt)}</b></div>`).join('') || vuoto('Nessun versamento')}</div>
   </div><div>
-  <div class="card"><div class="ch"><span class="h">Proiezione a 15 anni</span><span class="mu">illustrativa</span></div><div class="mu" style="margin-bottom:14px">Parte da ${eur(P0)} e aggiunge ${eur(pm)} al mese.</div>
-    <div class="plot" style="height:170px">${[0, 1, 2, 3].map(i => `<div class="yl" style="top:${i * 100 / 3}%">${eur0(mx * (1 - i / 3))}</div>`).join('')}<svg viewBox="0 0 100 100" preserveAspectRatio="none">${SC.map(([, r, col]) => `<path d="${line(r)}" fill="none" stroke="${col}" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('')}</svg></div>
+  <div class="card"><div class="ch"><span class="h">Proiezione a 15 anni</span><span class="mu">illustrativa</span></div><div class="mu" style="margin-bottom:14px">Parte da ${eurS(P0)} e aggiunge ${eurS(pm)} al mese.</div>
+    <div class="plot" style="height:170px">${[0, 1, 2, 3].map(i => `<div class="yl" style="top:${i * 100 / 3}%">${eur0S(mx * (1 - i / 3))}</div>`).join('')}<svg viewBox="0 0 100 100" preserveAspectRatio="none">${SC.map(([, r, col]) => `<path d="${line(r)}" fill="none" stroke="${col}" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('')}</svg></div>
     <div class="xl"><span>oggi</span><span>5 anni</span><span>10 anni</span><span>15 anni</span></div>
     <div style="margin-top:16px"><div class="row" style="min-height:36px;cursor:default"><span style="flex:1"></span>${[5, 10, 15].map(y => `<span class="lbl a" style="width:64px">${y} anni</span>`).join('')}</div>
-    ${SC.map(([nome, r, col]) => `<div class="row" style="min-height:64px;gap:8px;cursor:default"><span style="width:6px;align-self:stretch;margin:14px 0;border-radius:3px;flex:none;background:${col}"></span><div class="c"><b>${nome}</b><small>${Math.round(r * 100)}% annuo</small></div>${[5, 10, 15].map(y => `<b class="a" style="width:64px;font-size:13px">${eur0(fv(r, y))}</b>`).join('')}</div>`).join('')}</div>
+    ${SC.map(([nome, r, col]) => `<div class="row" style="min-height:64px;gap:8px;cursor:default"><span style="width:6px;align-self:stretch;margin:14px 0;border-radius:3px;flex:none;background:${col}"></span><div class="c"><b>${nome}</b><small>${Math.round(r * 100)}% annuo</small></div>${[5, 10, 15].map(y => `<b class="a" style="width:64px;font-size:13px">${eur0S(fv(r, y))}</b>`).join('')}</div>`).join('')}</div>
     <div class="note" style="margin-top:12px">Interesse composto a rendimento costante (irrealistico) e versamento mensile medio invariato, senza inflazione né imposta del 26%. Non è una previsione.</div></div>
   </div></div>`;
 }
@@ -561,10 +567,10 @@ function patrimonio() {
   </div><div>
   <div class="card"><div class="ch"><span class="h">Dove sono i soldi</span><span class="mu">tocca un conto</span></div>
     <div style="position:relative;width:220px;height:220px;margin:6px auto 8px">${anello}
-    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 44px;pointer-events:none"><div style="font-size:21px;font-weight:700;letter-spacing:-.02em">${eur0(tot)}</div><div class="mu">patrimonio</div></div></div>
-    ${pos.map(c => `<div class="row" data-a="det" data-n="${esc(c.n)}"><span style="width:14px;height:14px;border-radius:5px;flex:none;background:${COL[c.n] || '#5E7A75'}"></span><span class="c"><b>${esc(c.l)}</b></span><div class="a"><b>${eur(val(c, sd))}</b><small>${pc(val(c, sd)).toFixed(1).replace('.', ',')}%</small></div>${svg(IC.next, 18)}</div>`).join('')}</div>
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 44px;pointer-events:none"><div style="font-size:21px;font-weight:700;letter-spacing:-.02em">${eur0S(tot)}</div><div class="mu">patrimonio</div></div></div>
+    ${pos.map(c => `<div class="row" data-a="det" data-n="${esc(c.n)}"><span style="width:14px;height:14px;border-radius:5px;flex:none;background:${COL[c.n] || '#5E7A75'}"></span><span class="c"><b>${esc(c.l)}</b></span><div class="a"><b>${eurS(val(c, sd))}</b><small>${pc(val(c, sd)).toFixed(1).replace('.', ',')}%</small></div>${svg(IC.next, 18)}</div>`).join('')}</div>
   <div class="card"><div class="ch"><span class="h">Liquidi e investiti</span></div>
-    <div style="display:flex;justify-content:space-between;gap:12px;margin:8px 0 12px"><div><div class="lbl">Liquidi</div><div style="font-size:22px;font-weight:700;margin-top:2px">${eur(liq)}</div><div class="mu">${w.toFixed(1).replace('.', ',')}%</div></div><div class="a"><div class="lbl">Investiti</div><div style="font-size:22px;font-weight:700;margin-top:2px">${eur(inv)}</div><div class="mu">${tot > 0 ? (100 - w).toFixed(1).replace('.', ',') : '0,0'}%</div></div></div>
+    <div style="display:flex;justify-content:space-between;gap:12px;margin:8px 0 12px"><div><div class="lbl">Liquidi</div><div style="font-size:22px;font-weight:700;margin-top:2px">${eurS(liq)}</div><div class="mu">${w.toFixed(1).replace('.', ',')}%</div></div><div class="a"><div class="lbl">Investiti</div><div style="font-size:22px;font-weight:700;margin-top:2px">${eurS(inv)}</div><div class="mu">${tot > 0 ? (100 - w).toFixed(1).replace('.', ',') : '0,0'}%</div></div></div>
     <div style="display:flex;gap:3px;height:14px"><div style="border-radius:8px 3px 3px 8px;background:var(--am);width:${w}%"></div><div style="border-radius:3px 8px 8px 3px;background:var(--ac);flex:1"></div></div>
     <button class="btn p" data-a="det" data-n="PAC FINECO" style="margin-top:16px;width:100%">Dettaglio investimenti</button></div>
   </div></div>`;
@@ -755,6 +761,7 @@ const A = {
   fsel: e => { ui.sel = ui.sel === +e.dataset.i ? null : +e.dataset.i; render(); },
   etfed: e => etfForm(+e.dataset.i), etfnew: () => etfForm(),
   liqed: () => dlg('Liquidità Fineco', () => [{ n: 'liq', l: 'Saldo disponibile trading (€)', t: 'number', req: 1 }], { liq: S.cfg.liq || 0 }, d => { S.cfg.liq = +d.liq; save(); }),
+  occhio: () => { ui.hide = !ui.hide; localStorage['tasca.hide'] = ui.hide ? '1' : '0'; render(); },
   nuovo: () => movForm(),
   ft: e => { const f = FS; f.tipo = e.dataset.k; if (f.cat !== '__new' && !catList(f.tipo, f.old && f.tipo === f.old.tipo ? f.old.cat : '').some(x => x[0] === f.cat)) f.cat = ''; f.open = ''; f.draw(); },
   fo: e => { const f = FS; f.open = f.open === e.dataset.k ? '' : e.dataset.k; f.kp = false; f.draw(); },
