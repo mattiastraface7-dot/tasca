@@ -86,3 +86,22 @@ console.log('ok icone categorie');
   assert.ok(eliminaCat(m, cfg, 'regali', 'Regali').errore, 'non si sposta su se stessa');
   console.log('ok elimina categoria');
 }
+
+// Configurazione su due dispositivi: nessuno cancella le scelte dell'altro.
+{
+  const { fondiCfg } = require('./calc.js');
+  const base = { cat: ['a', 'b', 'Vacanze'], ico: { b: ['x', 'k-aff'] }, bud: { a: 10 }, pian: [1], liq: 5 };
+  // il foglio ha l'icona nuova di c (scelta dal telefono); l'iPad ha solo tolto "Vacanze" e cambiato i pianificati
+  const rem = { ...base, ico: { b: ['x', 'k-aff'], c: ['y', 'k-reg'] }, cat: ['a', 'b', 'Vacanze', 'c'] };
+  const loc = { ...base, cat: ['a', 'b'], pian: [1, 2], url: 'u' };
+  const r = fondiCfg(base, loc, rem);
+  assert.deepStrictEqual(r.ico, { b: ['x', 'k-aff'], c: ['y', 'k-reg'] });
+  assert.deepStrictEqual(r.cat, ['a', 'b', 'c']); assert.deepStrictEqual(r.pian, [1, 2]); assert.strictEqual(r.liq, 5); assert.ok(!('url' in r));
+  // icona cambiata e icona tolta qui, budget cambiato dall'altra parte
+  const r2 = fondiCfg(base, { ...base, ico: { c: ['z', 'k-vac'] } }, { ...base, bud: { a: 20 } });
+  assert.deepStrictEqual(r2.ico, { c: ['z', 'k-vac'] }); assert.deepStrictEqual(r2.bud, { a: 20 });
+  // senza base: le mie icone si aggiungono, non sostituiscono
+  assert.deepStrictEqual(fondiCfg(null, { ico: { a: [1, 2] }, cat: ['q'] }, { ico: { b: [3, 4] }, cat: ['w'] }).ico, { a: [1, 2], b: [3, 4] });
+  assert.deepStrictEqual(fondiCfg(null, { cat: ['q'] }, { cat: ['w'] }).cat, ['w', 'q']);
+  console.log('ok unione config');
+}

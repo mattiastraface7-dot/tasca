@@ -122,6 +122,29 @@ const Calc = (() => {
     };
   };
 
-  return { effetti, saldi, storico, flusso, unisci, firma, morbida, catDef, tastiera, importo, eliminaCat };
+  // Configurazione cambiata su due dispositivi: `base` è l'ultima copia sincronizzata, `loc` la mia, `rem` quella del foglio.
+  // Parte dal foglio e ci rimette solo quello che qui è cambiato rispetto alla base: l'elenco categorie, le icone, i budget e le carte
+  // voce per voce, gli altri campi (pianificati, regole, conti, ETF...) per intero. Così un dispositivo non cancella le scelte dell'altro.
+  const fondiCfg = (base, loc, rem) => {
+    const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), k = x => String(x || '').trim().toLowerCase();
+    const out = { ...rem }, B = base || {};
+    for (const c of Object.keys(loc)) {
+      if (c === 'url' || c === 'key' || eq(loc[c], B[c])) continue;
+      if (c === 'cat' && Array.isArray(loc.cat)) {
+        const l = new Set(loc.cat.map(k)), b = (B.cat || []).filter(x => !l.has(k(x))).map(k);
+        out.cat = (rem.cat || []).filter(x => !b.includes(k(x)));
+        for (const x of loc.cat) if (!out.cat.some(y => k(y) === k(x))) out.cat.push(x);
+      } else if (['ico', 'bud', 'carte'].includes(c) && loc[c] && typeof loc[c] === 'object') {
+        const o = { ...(rem[c] || {}) };
+        for (const q of Object.keys(loc[c])) if (!eq(loc[c][q], (B[c] || {})[q])) o[q] = loc[c][q];
+        for (const q of Object.keys(B[c] || {})) if (!(q in loc[c])) delete o[q];
+        out[c] = o;
+      } else out[c] = loc[c];
+    }
+    for (const c of Object.keys(B)) if (!(c in loc) && c !== 'url' && c !== 'key') delete out[c];
+    return out;
+  };
+
+  return { effetti, saldi, storico, flusso, unisci, firma, morbida, catDef, tastiera, importo, eliminaCat, fondiCfg };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

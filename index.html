@@ -116,6 +116,7 @@ dialog.sheet[open]{display:flex;flex-direction:column}
 <script src="calc.js"></script>
 <script>
 const KEY = 'tasca.v1';
+const VERSIONE = '14 · 20 dic'; // da cambiare insieme al nome della cache in sw.js, così si vede se un dispositivo è rimasto indietro
 const TIPI = [['SPESE', 'Spesa'], ['REDDITO', 'Entrata'], ['TRASFERIMENTO', 'Trasferimento'], ['RISPARMI', 'Risparmio']];
 // Nessun dato personale nel codice: i valori veri arrivano dal foglio o dall'import.
 const DEF = {
@@ -327,7 +328,8 @@ function altro() {
   return `<header class="top"><h1>Altro</h1></header>
   <h2>Spese</h2><div class="sc">${SR('mov', IC.list, 'Movimenti', S.m.length)}${SR('bud', IC.pie, 'Budget', Object.keys(c.bud).length || 'Nessuno')}${SR('categorie', IC.grid, 'Categorie', elencoCat().length)}${SR('pian', IC.cal, 'Pianificati', c.pian.length)}${SR('regole', IC.wand, 'Regole automatiche', c.reg.length)}</div>
   <h2>Conti</h2><div class="sc">${SR('conti', IC.wallet, 'Conti', c.conti.length)}${SR('carte', IC.card, 'Carte → conto', Object.keys(c.carte).length)}</div>
-  <h2>Dati</h2><div class="sc">${SR('backup', IC.sync, 'Backup foglio Google', S.err ? '<span class="neg">Errore</span>' : c.url ? 'Collegato' : 'Non collegato')}${SR('dati', IC.db, 'Esporta e importa', '')}</div>`;
+  <h2>Dati</h2><div class="sc">${SR('backup', IC.sync, 'Backup foglio Google', S.err ? '<span class="neg">Errore</span>' : c.url ? 'Collegato' : 'Non collegato')}${SR('dati', IC.db, 'Esporta e importa', '')}</div>
+  <p class="mu" style="text-align:center;margin:20px 0 4px;font-size:12px">Versione ${VERSIONE}</p>`;
 }
 function categorie() {
   return `${sez('Categorie')}<p class="mu" style="margin:0 4px 14px">Tocca una categoria per cambiare icona e colore o per eliminarla.</p>
@@ -871,10 +873,15 @@ async function sync(manuale, forza) {
     const primo = !S.m.length;
     if (dump.cfg) for (const k of ['etf', 'liq']) if (S.cfg[k] == null && dump.cfg[k] != null) S.cfg[k] = dump.cfg[k];
     if (dump.cfg && (primo || S.cfgSync === Calc.firma(S.cfg))) S.cfg = { ...S.cfg, ...dump.cfg, url: S.cfg.url, key: S.cfg.key };
-    else { const { url, key, ...cfg } = S.cfg; await api({ a: 'cfg', cfg }); }
+    else if (dump.cfg) { // modificata su entrambi: parto dal foglio e rimetto solo ciò che qui è cambiato (icone e categorie voce per voce)
+      const m = Calc.fondiCfg(S.cfgBase, S.cfg, dump.cfg);
+      S.cfg = { ...S.cfg, ...m, url: S.cfg.url, key: S.cfg.key };
+      if (Calc.firma(m) !== Calc.firma(dump.cfg)) { const { url, key, ...cfg } = S.cfg; await api({ a: 'cfg', cfg }); }
+    } else { const { url, key, ...cfg } = S.cfg; await api({ a: 'cfg', cfg }); }
     const prima = new Set(S.m.map(m => m.id)), nuovi = lista.filter(m => !prima.has(m.id)).length;
     S.m = lista;
     lista.forEach(m => nuovaCat(m.cat));
+    S.cfgBase = (({ url, key, ...c }) => JSON.parse(JSON.stringify(c)))(S.cfg); // copia di riferimento per l'unione al prossimo giro
     S.cfgSync = Calc.firma(S.cfg); // dopo le categorie nuove, altrimenti al giro dopo sembrano una modifica mia
     S.sync = new Date().toLocaleString('it-IT'); S.err = ''; save();
     await quote();
