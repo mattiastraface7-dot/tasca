@@ -118,7 +118,7 @@ dialog.sheet[open]{display:flex;flex-direction:column}
 <script src="calc.js"></script>
 <script>
 const KEY = 'tasca.v1';
-const VERSIONE = '16 · 20 dic'; // da cambiare insieme al nome della cache in sw.js, così si vede se un dispositivo è rimasto indietro
+const VERSIONE = '17 · 20 dic'; // da cambiare insieme al nome della cache in sw.js, così si vede se un dispositivo è rimasto indietro
 const TIPI = [['SPESE', 'Spesa'], ['REDDITO', 'Entrata'], ['TRASFERIMENTO', 'Trasferimento'], ['RISPARMI', 'Risparmio']];
 // Nessun dato personale nel codice: i valori veri arrivano dal foglio o dall'import.
 const DEF = {
@@ -132,6 +132,9 @@ const DEF = {
   bud: {}, pian: [], reg: [], carte: {}, url: '', key: ''
 };
 let S = JSON.parse(localStorage[KEY] || 'null') || { m: [], del: [], cfg: DEF, sync: '' };
+// Conto Previdenza (fondo pensione, valore a mano, fuori dal patrimonio) e tassi del conto deposito, aggiunti una sola volta.
+if (!S.cfg.conti.some(c => c.n === 'Previdenza')) S.cfg.conti.push({ n: 'Previdenza', l: 'Fondo pensione', iniz: 0, dal: null, prev: 1 });
+if (!S.cfg.tassi) S.cfg.tassi = { 'Deposito Trade Rep': [['2000-01-01', 2.5], ['2026-12-23', 2.75]] };
 // Regole di partenza (negozi comuni), caricate una sola volta se non ce n'è nessuna.
 if (!S.cfg.reg.length && !S.cfg.regInit) {
   S.cfg.regInit = 1;
@@ -230,7 +233,7 @@ const catStyle = c => {
   const o = (S.cfg.ico || {})[normCat(c)] || [], d = Calc.catDef(c) || ['k-alt', 'tag'];
   return { k: o[1] || d[0], i: IC[o[0] || d[1]] || IC.tag };
 };
-const CONTO = { 'Conto intesa': ['k-int', 'wallet'], 'Revolut': ['k-rev', 'wallet'], 'Deposito Trade Rep': ['k-tr', 'pig'], 'PAC FINECO': ['k-fin', 'chart'], 'Contanti': ['k-cont', 'cash'] };
+const CONTO = { 'Conto intesa': ['k-int', 'wallet'], 'Revolut': ['k-rev', 'wallet'], 'Deposito Trade Rep': ['k-tr', 'pig'], 'PAC FINECO': ['k-fin', 'chart'], 'Contanti': ['k-cont', 'cash'], 'Previdenza': ['k-vac', 'shield'] };
 const contoStyle = n => { const x = CONTO[n] || ['k-alt', 'wallet']; return { k: x[0], i: IC[x[1]] }; };
 
 const meseNav = () => `<div class="mese"><button class="ibtn" data-a="mm" data-k="-1" aria-label="Mese precedente">${svg(IC.back)}</button><span class="h">${mesi(ui.mese)}</span><button class="ibtn" data-a="mm" data-k="1" aria-label="Mese successivo">${svg(IC.next)}</button></div>`;
@@ -241,7 +244,7 @@ const rigaMov = m => { const cs = catStyle(m.tipo === 'TRASFERIMENTO' ? 'Trasfer
   return `<div class="row" data-a="edit" data-id="${m.id}"><div class="ico ${cs.k}">${svg(cs.i)}</div><div class="c"><b>${esc(m.desc || m.cat || m.tipo)}</b><small>${esc(m.cat)}${m.cat ? ' · ' : ''}${esc(nomeMov(m))}</small></div><div class="a"><b class="${classe(m)}">${segno(m)}${eur(m.amt)}</b><small>${m.t.slice(11, 16)}</small></div></div>`; };
 
 function hero(sd) {
-  const cs = S.cfg.conti, { ini, fine, b0, fin, Y, d } = curva(Calc.storico(S.m, cs), 30), { delta, pct } = variaz(b0, fin);
+  const cs = S.cfg.conti.filter(c => !c.prev), { ini, fine, b0, fin, Y, d } = curva(Calc.storico(S.m, cs), 30), { delta, pct } = variaz(b0, fin);
   return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div class="lbl">Patrimonio totale</div><div class="big" style="margin-top:6px">${eurS(cs.reduce((t, c) => t + (mv(c) ?? sd[c.n]), 0))}</div></div>${pct ? `<span class="pill ${delta >= 0 ? 'pos' : 'neg'}">${delta >= 0 ? '+' : '−'}${pct}</span>` : ''}</div>
   <div class="mu" style="margin-top:4px">${segnoES(delta)} nell'ultimo mese</div>
   <div class="plot" style="height:84px;margin:14px 6px 0 6px">${linea(d, 2)}<span class="dot" style="left:100%;top:${Y(fin)}%"></span></div><div class="xl" style="margin:8px 6px 0 6px"><span>${dm(ini)}</span><span>oggi</span></div>`;
@@ -396,7 +399,7 @@ function fin() {
 const mv = c => c.n === 'PAC FINECO' && (S.cfg.etf || []).length ? fin().tot : (c.val ?? null);
 
 function fincoDet() {
-  const cs = S.cfg.conti, sd = Calc.saldi(S.m, cs), F = fin(), patr = cs.reduce((t, c) => t + val(c, sd), 0), sel = ui.sel;
+  const cs = S.cfg.conti, sd = Calc.saldi(S.m, cs), F = fin(), patr = cs.filter(c => !c.prev).reduce((t, c) => t + val(c, sd), 0), sel = ui.sel;
   const it = [...F.E.map(e => ({ n: e.s || e.n, v: e.v })), { n: 'Liquidità', v: F.liq }], somma = it.reduce((s, x) => s + x.v, 0) || 1;
   const anello = ciambella(it.map((x, i) => ({ v: x.v, col: COLF[i % 4], attr: `class="go" data-a="fsel" data-i="${i}"` })), sel);
   const az = F.E.filter(e => e.k !== 'obb').reduce((s, e) => s + e.v, 0), azp = F.inv ? az / F.inv * 100 : 0, w = k => F.inv ? F.E.filter(e => e.k === k).reduce((s, e) => s + e.v, 0) / F.inv * 100 : 0;
@@ -448,8 +451,8 @@ async function quote(manuale) {
 
 // ---------- pagine di dettaglio ----------
 const PER = [['1M', 30, "nell'ultimo mese"], ['3M', 91, 'negli ultimi 3 mesi'], ['6M', 182, 'negli ultimi 6 mesi'], ['1A', 365, "nell'ultimo anno"], ['Tutto', 0, "dall'inizio"]];
-const COL = { 'PAC FINECO': 'var(--c1)', 'Contanti': 'var(--c2)', 'Conto intesa': 'var(--c3)', 'Revolut': 'var(--c4)', 'Deposito Trade Rep': 'var(--c5)' };
-const SUB = { 'Conto intesa': 'Conto corrente', 'Revolut': 'Conto', 'Deposito Trade Rep': 'Conto deposito', 'PAC FINECO': 'Investimenti', 'Contanti': 'In tasca' };
+const COL = { 'PAC FINECO': 'var(--c1)', 'Contanti': 'var(--c2)', 'Conto intesa': 'var(--c3)', 'Revolut': 'var(--c4)', 'Deposito Trade Rep': 'var(--c5)', 'Previdenza': 'var(--c3)' };
+const SUB = { 'Conto intesa': 'Conto corrente', 'Revolut': 'Conto', 'Deposito Trade Rep': 'Conto deposito', 'PAC FINECO': 'Investimenti', 'Contanti': 'In tasca', 'Previdenza': 'Fondo pensione' };
 const eur0 = n => (+n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const dm = ms => new Date(ms).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
 const mbreve = m => new Date(m + '-15').toLocaleDateString('it-IT', { month: 'short' });
@@ -534,12 +537,59 @@ function flussoCard(n) {
   <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:16px 0 4px"><span class="lbl">Quota delle spese</span><b>${pc1(q)}</b></div><div class="trk"><div class="fill ac" style="width:${Math.min(100, q)}%"></div></div><div class="mu" style="margin-top:6px">${eur(mie)} su ${eur(tot)} spesi da tutti i conti</div></div>`;
 }
 
+// Fondo pensione: valore inserito a mano (uno ogni tanto, di solito al mese), conservato in cfg.prev come [data, valore]; l'ultimo è il valore del conto.
+const prevStor = () => [...(S.cfg.prev || [])].sort((a, b) => a[0].localeCompare(b[0]));
+const dataLunga = d => new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+function prevDet(c) {
+  const h = prevStor(), ult = h[h.length - 1], pre = h[h.length - 2], dlt = ult && pre ? ult[1] - pre[1] : null;
+  return hdr(c.l, 'Fondo pensione · fuori dal patrimonio') + `<div class="grid" style="margin-top:8px"><div>
+  <div class="card"><div class="lbl">Valore del fondo</div><div class="big" style="margin-top:6px">${eurS(ult ? ult[1] : 0)}</div>
+    ${ult ? `<div class="mu" style="margin-top:4px">aggiornato il ${dataLunga(ult[0])}${dlt != null ? ` · <b class="${dlt >= 0 ? 'pos' : 'neg'}">${segnoES(dlt)}</b> rispetto all'aggiornamento prima` : ''}</div>` : '<div class="mu" style="margin-top:4px">Nessun valore inserito. Aggiornalo ogni mese con quello che vedi sul sito del fondo.</div>'}
+    <button class="btn p" data-a="prevnew" style="margin-top:14px;width:100%">Aggiorna valore</button></div>
+  ${h.length > 1 && !ui.hide ? `<div class="card"><div class="ch"><span class="h">Andamento del valore</span></div><div style="height:170px;display:flex;flex-direction:column">${barre(h.slice(-12).map(([d, v]) => [mbreve(d.slice(0, 7)), v]), v => k(v))}</div></div>` : ''}
+  </div><div><div class="card"><div class="ch"><span class="h">Aggiornamenti</span><span class="mu">${h.length}</span></div>
+    ${[...h].reverse().map(([d, v], i, a) => { const prima = a[i + 1]; return `<div class="row" data-a="prevedit" data-d="${d}"><div class="ico s k-vac">${svg(IC.shield, 20)}</div><div class="c"><b>${dataLunga(d)}</b>${prima ? `<small class="${v - prima[1] >= 0 ? 'pos' : 'neg'}">${segnoES(v - prima[1])}</small>` : ''}</div><b class="a">${eurS(v)}</b></div>`; }).join('') || vuoto('Nessun aggiornamento', IC.shield)}</div>
+  <div class="note">Il valore si aggiorna solo a mano. Non entra nel patrimonio totale: lo vedi a parte nella pagina Patrimonio.</div></div></div>`;
+}
+function prevForm(old) {
+  dlg(old ? 'Modifica aggiornamento' : 'Valore del fondo pensione', () => [{ n: 'v', l: 'Valore oggi (€)', t: 'number', req: 1 }, { n: 'd', l: 'Data', t: 'date', req: 1 }],
+    { v: old ? old[1] : '', d: old ? old[0] : nowIso().slice(0, 10) },
+    d => { prevSalva(old, [d.d, Math.round(+d.v * 100) / 100]); },
+    old && { l: 'Elimina', f: () => prevSalva(old, null) });
+}
+function prevSalva(old, nuovo) {
+  const c = S.cfg.conti.find(x => x.prev); if (!c) return;
+  let h = (S.cfg.prev || []).filter(x => (!old || x[0] !== old[0]) && (!nuovo || x[0] !== nuovo[0]));
+  if (nuovo) h.push(nuovo);
+  S.cfg.prev = h.sort((a, b) => a[0].localeCompare(b[0]));
+  const u = S.cfg.prev[S.cfg.prev.length - 1]; if (u) c.val = u[1]; else delete c.val;
+  save();
+}
+// Conto deposito: interessi maturati nel mese (stima), calcolati dal saldo di ogni giorno.
+function interessiCard(c) {
+  const I = Calc.interessi(S.m, c, (S.cfg.tassi || {})[c.n] || [], nowIso().slice(0, 10)), t = x => x.toFixed(2).replace('.', ',') + '%';
+  const ym = nowIso().slice(0, 7), fatto = S.m.some(m => m.tipo === 'RISPARMI' && m.conto === c.n && /^interess/i.test(m.desc || '') && m.t.startsWith(ym));
+  const pross = I.prossimo ? `<div class="mu" style="margin-top:2px">Dal ${new Date(I.prossimo[0] + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} sale al ${t(I.prossimo[1])} lordo</div>` : '';
+  return `<div class="card"><div class="ch"><span class="h">Interessi maturati</span><span class="mu">stima</span></div>
+    <div class="lbl">${esc(mesi(nowIso().slice(0, 7)).replace(/ \d+$/, ''))}, fino a oggi (netti)</div><div class="big" style="margin-top:6px"><span class="pos">+${eurS(I.netto)}</span></div>
+    <div class="mu" style="margin-top:4px">${eurS(I.lordo)} lordi, meno il 26% di ritenuta. Te li accreditano già tassati il 1° del mese dopo.</div>
+    <div class="sg"><div><div class="lbl">Al giorno</div><b>${eurS(I.perGiorno)}</b><small class="mu">lordi, oggi</small></div><div><div class="lbl">A fine mese</div><b>${eurS(I.fineNetto)}</b><small class="mu">netti, stima</small></div><div><div class="lbl">Tasso</div><b>${t(I.tasso)}</b><small class="mu">lordo annuo</small></div><div><div class="lbl">Saldo di oggi</div><b>${eurS(I.saldo)}</b><small class="mu">su cui maturano</small></div></div>${pross}
+    ${!fatto && I.prec.netto >= 0.005 ? `<button class="btn p" data-a="traccr" data-n="${esc(c.n)}" style="margin-top:14px;width:100%">Registra l'accredito di ${esc(mesi(I.prec.mese).replace(/ \d+$/, ''))} (${ui.hide ? MASK : eur(I.prec.netto)})</button><small class="mu" style="display:block;margin-top:6px">Importo stimato: correggilo con quello che ti ha accreditato davvero.</small>` : ''}
+    <button class="btn" data-a="trrate" data-n="${esc(c.n)}" style="margin-top:10px;width:100%">Modifica il tasso</button></div>`;
+}
+function tassoForm(n) {
+  const l = [...(S.cfg.tassi || {})[n] || []].sort((a, b) => a[0].localeCompare(b[0])), u = l[l.length - 1] || ['', 0];
+  dlg('Tasso lordo annuo', () => [{ n: 't', l: 'Nuovo tasso lordo (%)', t: 'number', req: 1 }, { n: 'd', l: 'In vigore dal', t: 'date', req: 1 }], { t: u[1], d: nowIso().slice(0, 10) },
+    d => { const m = l.filter(x => x[0] !== d.d); m.push([d.d, +d.t]); S.cfg.tassi = { ...(S.cfg.tassi || {}), [n]: m.sort((a, b) => a[0].localeCompare(b[0])) }; save(); },
+    l.length > 1 && { l: 'Togli l\'ultimo tasso', f: () => { S.cfg.tassi = { ...S.cfg.tassi, [n]: l.slice(0, -1) }; save(); } });
+}
 function contoDet(n) {
   if (n === 'PAC FINECO' && (S.cfg.etf || []).length) return fincoDet();
+  if (S.cfg.conti.find(x => x.n === n)?.prev) return prevDet(S.cfg.conti.find(x => x.n === n));
   const cs = S.cfg.conti, c = cs.find(x => x.n === n), sd = Calc.saldi(S.m, cs), st = Calc.storico(S.m, [c]);
-  let x = `<div class="card">${grafico(st, n === 'PAC FINECO' ? 'Versato' : 'Saldo', sd[n])}</div>` + (n === 'PAC FINECO' ? '' : flussoCard(n));
+  let x = `<div class="card">${grafico(st, n === 'PAC FINECO' ? 'Versato' : 'Saldo', sd[n])}</div>` + (n === 'Deposito Trade Rep' ? interessiCard(c) : '') + (n === 'PAC FINECO' ? '' : flussoCard(n));
   if (n === 'PAC FINECO') {
-    const tot = cs.reduce((t, y) => t + val(y, sd), 0), dif = c.val == null ? 0 : c.val - sd[n];
+    const tot = cs.filter(y => !y.prev).reduce((t, y) => t + val(y, sd), 0), dif = c.val == null ? 0 : c.val - sd[n];
     x += `<div class="card"><div class="ch"><span class="h">Valore di mercato</span></div>${c.val == null ? '<div class="mu">Non impostato. Inseriscilo in Altro › Conti per vedere guadagno o perdita.</div>'
       : `<div class="sg"><div><div class="lbl">Valore</div><b>${eurS(c.val)}</b></div><div><div class="lbl">Versato</div><b>${eurS(sd[n])}</b></div><div><div class="lbl">Differenza</div><b class="${dif >= 0 ? 'pos' : 'neg'}">${segnoES(dif)}</b></div><div><div class="lbl">Sul patrimonio</div><b>${tot ? (c.val / tot * 100).toFixed(1).replace('.', ',') : 0}%</b></div></div>`}
       <button class="btn p" data-a="pac" style="margin-top:12px;width:100%">Versamenti PAC e proiezione</button></div>`;
@@ -577,7 +627,7 @@ function pacPage() {
 }
 
 function patrimonio() {
-  const cs = S.cfg.conti, sd = Calc.saldi(S.m, cs), tot = cs.reduce((t, c) => t + val(c, sd), 0), inv = val(cs.find(c => c.n === 'PAC FINECO'), sd), liq = tot - inv;
+  const sdTutti = Calc.saldi(S.m, S.cfg.conti), cp = S.cfg.conti.find(c => c.prev), cs = S.cfg.conti.filter(c => !c.prev), sd = Calc.saldi(S.m, cs), tot = cs.reduce((t, c) => t + val(c, sd), 0), inv = val(cs.find(c => c.n === 'PAC FINECO'), sd), liq = tot - inv;
   const pos = cs.filter(c => val(c, sd) > 0).sort((a, b) => val(b, sd) - val(a, sd)), tp = pos.reduce((t, c) => t + val(c, sd), 0), pc = v => (tp ? v / tp * 100 : 0);
   const anello = ciambella(pos.map(c => ({ v: val(c, sd), col: COL[c.n] || '#5E7A75', attr: `class="go" data-a="det" data-n="${esc(c.n)}"` })));
   const w = tot > 0 ? Math.max(0, Math.min(100, liq / tot * 100)) : 0;
@@ -592,6 +642,9 @@ function patrimonio() {
     <div style="display:flex;justify-content:space-between;gap:12px;margin:8px 0 12px"><div><div class="lbl">Liquidi</div><div style="font-size:22px;font-weight:700;margin-top:2px">${eurS(liq)}</div><div class="mu">${w.toFixed(1).replace('.', ',')}%</div></div><div class="a"><div class="lbl">Investiti</div><div style="font-size:22px;font-weight:700;margin-top:2px">${eurS(inv)}</div><div class="mu">${tot > 0 ? (100 - w).toFixed(1).replace('.', ',') : '0,0'}%</div></div></div>
     <div style="display:flex;gap:3px;height:14px"><div style="border-radius:8px 3px 3px 8px;background:var(--am);width:${w}%"></div><div style="border-radius:3px 8px 8px 3px;background:var(--ac);flex:1"></div></div>
     <button class="btn p" data-a="det" data-n="PAC FINECO" style="margin-top:16px;width:100%">Dettaglio investimenti</button></div>
+  ${cp ? `<div class="card go" data-a="det" data-n="${esc(cp.n)}" style="display:block"><div class="ch"><span class="h">Previdenza</span><span class="mu" style="display:flex;align-items:center;gap:2px">fuori dal patrimonio${svg(IC.next, 18)}</span></div>
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline"><span class="mu">${esc(cp.l)}</span><b style="font-size:20px">${eurS(val(cp, sdTutti))}</b></div>
+    <div class="mu" style="margin-top:6px">Patrimonio con la previdenza: <b style="color:var(--tx)">${eurS(tot + val(cp, sdTutti))}</b></div></div>` : ''}
   </div></div>`;
 }
 
@@ -738,7 +791,7 @@ function catList(tipo, cur) {
   return l.map(x => [x, x]);
 }
 const nuovaCat = c => { if (c && !S.cfg.cat.includes(c)) S.cfg.cat.push(c); };
-const contiN = () => S.cfg.conti.map(c => [c.n, c.l]);
+const contiN = () => S.cfg.conti.filter(c => !c.prev).map(c => [c.n, c.l]);
 
 // Categoria cambiata a mano: se confermi diventa una regola, in testa così batte quelle generiche (vale anche per Apple Pay e PayPal).
 function impara(desc, cat) {
@@ -757,13 +810,13 @@ const TITOLI = { SPESE: 'Nuova spesa', REDDITO: 'Nuova entrata', RISPARMI: 'Nuov
 const giorno = k => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); d.setDate(d.getDate() + k); return d.toISOString().slice(0, 10); };
 const dataBr = g => new Date(g + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }).replace('.', '');
 
-function movForm(old) {
+function movForm(old, pre) {
   const tr = old && old.tipo === 'TRASFERIMENTO';
   const [da, a] = tr ? old.conto.split(' → ') : [S.cfg.conti[0].n, S.cfg.conti[4].n];
   const f = FS = {
-    old, tipo: old ? old.tipo : 'SPESE', amt: old ? String(Math.round(old.amt * 100) / 100).replace('.', ',') : '', desc: old ? old.desc || '' : '',
-    cat: old && !tr ? old.cat || '' : '', catnew: '', conto: old && !tr ? old.conto : S.cfg.conti[0].n, da, a,
-    g: old ? old.t.slice(0, 10) : giorno(0), ora: (old ? old.t.slice(11, 16) : nowIso().slice(11, 16)) + ':00', kp: !old, open: ''
+    old, tipo: old ? old.tipo : pre?.tipo || 'SPESE', amt: old ? String(Math.round(old.amt * 100) / 100).replace('.', ',') : pre?.amt ? String(pre.amt).replace('.', ',') : '', desc: old ? old.desc || '' : pre?.desc || '',
+    cat: old && !tr ? old.cat || '' : pre?.cat || '', catnew: '', conto: old && !tr ? old.conto : pre?.conto || S.cfg.conti[0].n, da, a,
+    g: old ? old.t.slice(0, 10) : giorno(0), ora: (old ? old.t.slice(11, 16) : nowIso().slice(11, 16)) + ':00', kp: !old && !pre?.amt, open: ''
   };
   const d = $('#d');
   const valido = () => Calc.importo(f.amt) > 0 && (f.tipo === 'TRASFERIMENTO' || (f.cat === '__new' ? f.catnew.trim() : f.cat));
@@ -855,6 +908,9 @@ const A = {
   cat: e => { ui.prev = ui.tab; ui.tab = 'mov'; ui.cat = e.dataset.c; ui.q = ui.conto = ''; render(); scrollTo(0, 0); },
   nocat: () => { ui.cat = ''; render(); },
   inv: () => vai({ k: 'conto', n: 'PAC FINECO' }),
+  prevnew: () => prevForm(), prevedit: e => prevForm(prevStor().find(x => x[0] === e.dataset.d)),
+  trrate: e => tassoForm(e.dataset.n),
+  traccr: e => { const c = S.cfg.conti.find(x => x.n === e.dataset.n), I = Calc.interessi(S.m, c, (S.cfg.tassi || {})[c.n] || [], nowIso().slice(0, 10)); movForm(null, { tipo: 'RISPARMI', amt: Math.round(I.prec.netto * 100) / 100, desc: 'Interessi', cat: 'Fondo di Emergenza', conto: c.n }); },
   spese: () => { ui.sp = ui.sp || 'm'; ui.ssel = ui.sbar = null; vai({ k: 'spese' }); },
   spper: e => { ui.sp = e.dataset.p; ui.ssel = ui.sbar = null; render(); },
   spmm: e => { ui.mese = shift(ui.mese, +e.dataset.k * (ui.sp === 'a' ? 12 : 1)); ui.ssel = null; render(); },

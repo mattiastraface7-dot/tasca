@@ -146,3 +146,22 @@ console.log('ok icone categorie');
   assert.strictEqual(proiezione(m, '2026-12', '2026-12-10'), null);
   console.log('ok fisse e proiezione');
 }
+
+// Interessi del conto deposito: 2,5% fino al 22/12, 2,75% dal 23/12, ritenuta 26%.
+{
+  const { interessi } = require('./calc.js');
+  const m = [{ tipo: 'RISPARMI', amt: 3000, desc: 'Versamento', conto: 'Deposito Trade Rep', t: '2026-11-15T10:00' }];
+  const tassi = [['2000-01-01', 2.5], ['2026-12-23', 2.75]], c = { n: 'Deposito Trade Rep', iniz: 0, dal: null };
+  const r = interessi(m, c, tassi, '2026-12-24');
+  const near = (a, b, e = 0.005) => assert.ok(Math.abs(a - b) < e, `${a} vs ${b}`);
+  near(r.perGiorno, 3000 * .0275 / 365, 1e-9); near(r.saldo, 3000, 1e-9); assert.strictEqual(r.tasso, 2.75);
+  near(r.lordo, 22 * 3000 * .025 / 365 + 2 * 3000 * .0275 / 365); near(r.netto, r.lordo * .74);
+  near(r.fineLordo, 22 * 3000 * .025 / 365 + 9 * 3000 * .0275 / 365); assert.strictEqual(r.giorniMese, 31);
+  near(r.prec.lordo, 16 * 3000 * .025 / 365); assert.strictEqual(r.prec.mese, '2026-11'); assert.strictEqual(r.prossimo, null);
+  assert.deepStrictEqual(interessi(m, c, tassi, '2026-12-10').prossimo, ['2026-12-23', 2.75]);
+  near(interessi([], c, tassi, '2026-12-10').lordo, 0);
+  // gli interessi accreditati ("Interessi" su RISPARMI) fanno parte del saldo; un versamento a metà mese conta dal giorno stesso
+  const m2 = [...m, { tipo: 'RISPARMI', amt: 1000, desc: 'Versamento', conto: 'Deposito Trade Rep', t: '2026-12-10T10:00' }];
+  near(interessi(m2, c, tassi, '2026-12-10').lordo, 9 * 3000 * .025 / 365 + 4000 * .025 / 365);
+  console.log('ok interessi');
+}

@@ -135,7 +135,7 @@ const Calc = (() => {
         const l = new Set(loc.cat.map(k)), b = (B.cat || []).filter(x => !l.has(k(x))).map(k);
         out.cat = (rem.cat || []).filter(x => !b.includes(k(x)));
         for (const x of loc.cat) if (!out.cat.some(y => k(y) === k(x))) out.cat.push(x);
-      } else if (['ico', 'bud', 'carte', 'fx'].includes(c) && loc[c] && typeof loc[c] === 'object') {
+      } else if (['ico', 'bud', 'carte', 'fx', 'tassi'].includes(c) && loc[c] && typeof loc[c] === 'object') {
         const o = { ...(rem[c] || {}) };
         for (const q of Object.keys(loc[c])) if (!eq(loc[c][q], (B[c] || {})[q])) o[q] = loc[c][q];
         for (const q of Object.keys(B[c] || {})) if (!(q in loc[c])) delete o[q];
@@ -205,6 +205,21 @@ const Calc = (() => {
     return { dd, giorno, speso, stima: speso + resto, media: a(prev, c => c[c.length - 1]), mesi: prev.length, cur: cur.slice(1, giorno + 1), rif: Array.from({ length: dd }, (_, i) => a(prev, c => a1(c, i + 1))) };
   };
 
-  return { effetti, saldi, storico, flusso, unisci, firma, morbida, catDef, tastiera, importo, eliminaCat, fondiCfg, analisiSpese, fissaDef, proiezione };
+  // Interessi maturati di un conto deposito nel mese di `oggi` ("AAAA-MM-GG"), giorno per giorno: saldo di fine giornata × tasso lordo / 365.
+  // `tassi` = [[dal "AAAA-MM-GG", % lordo], ...]. Gli interessi si accreditano il 1° del mese dopo, già tassati: `netto` toglie la ritenuta.
+  // Ritorna anche la stima a fine mese (saldo di oggi per i giorni che restano) e quella del mese prima, per precompilare l'accredito.
+  const interessi = (m, conto, tassi, oggi, tasse = 0.26) => {
+    const pad = n => String(n).padStart(2, '0'), dd = y => new Date(+y.slice(0, 4), +y.slice(5), 0).getDate();
+    const ord = [...tassi].sort((p, q) => p[0].localeCompare(q[0])), tasso = d => ord.reduce((r, [da, t]) => da <= d ? t : r, 0);
+    const dal = conto.dal || '', ev = [];
+    for (const x of m) for (const [c, v] of effetti(x)) if (c === conto.n && x.t.slice(0, 10) >= dal) ev.push([x.t.slice(0, 10), v]);
+    const saldo = d => (+conto.iniz || 0) + ev.reduce((t, [g, v]) => g <= d ? t + v : t, 0);
+    const somma = (y, da, a, fisso) => { let l = 0; for (let g = da; g <= a; g++) { const d = `${y}-${pad(g)}`; l += (fisso == null ? saldo(d) : fisso) * tasso(d) / 100 / 365; } return l; };
+    const mese = oggi.slice(0, 7), g = +oggi.slice(8, 10), n = dd(mese), s = saldo(oggi), prec = (() => { const k = +mese.slice(0, 4) * 12 + +mese.slice(5) - 2, y = `${Math.floor(k / 12)}-${pad(k % 12 + 1)}`; const l = somma(y, 1, dd(y)); return { mese: y, lordo: l, netto: l * (1 - tasse) }; })();
+    const lordo = somma(mese, 1, g), fine = lordo + (g < n ? somma(mese, g + 1, n, s) : 0);
+    return { saldo: s, tasso: tasso(oggi), perGiorno: s * tasso(oggi) / 100 / 365, giorno: g, giorniMese: n, lordo, netto: lordo * (1 - tasse), fineLordo: fine, fineNetto: fine * (1 - tasse), prec, prossimo: ord.find(([da]) => da > oggi) || null };
+  };
+
+  return { effetti, saldi, storico, flusso, unisci, firma, morbida, catDef, tastiera, importo, eliminaCat, fondiCfg, analisiSpese, fissaDef, proiezione, interessi };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
