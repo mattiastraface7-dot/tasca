@@ -112,12 +112,13 @@ const Calc = (() => {
     const usi = mv.length + pian.length + reg.length;
     if (usi && (!d || k(d) === kk)) return { m, cfg, spostati: 0, usi, errore: true };
     const ico = { ...(cfg.ico || {}) }; delete ico[kk];
+    const fx = { ...(cfg.fx || {}) }; delete fx[kk];
     const bud = Object.fromEntries(Object.entries(cfg.bud || {}).filter(([c]) => k(c) !== kk));
     const cat = (cfg.cat || []).filter(c => k(c) !== kk);
     if (d && usi && !cat.some(c => k(c) === k(d))) cat.push(d);
     return {
       m: m.map(x => mv.includes(x) ? { ...x, cat: d, dirty: 1 } : x),
-      cfg: { ...cfg, cat, ico, bud, pian: (cfg.pian || []).map(p => k(p.cat) === kk ? { ...p, cat: d } : p), reg: (cfg.reg || []).map(r => k(r[1]) === kk ? [r[0], d] : r) },
+      cfg: { ...cfg, cat, ico, fx, bud, pian: (cfg.pian || []).map(p => k(p.cat) === kk ? { ...p, cat: d } : p), reg: (cfg.reg || []).map(r => k(r[1]) === kk ? [r[0], d] : r) },
       spostati: mv.length, usi
     };
   };
@@ -134,7 +135,7 @@ const Calc = (() => {
         const l = new Set(loc.cat.map(k)), b = (B.cat || []).filter(x => !l.has(k(x))).map(k);
         out.cat = (rem.cat || []).filter(x => !b.includes(k(x)));
         for (const x of loc.cat) if (!out.cat.some(y => k(y) === k(x))) out.cat.push(x);
-      } else if (['ico', 'bud', 'carte'].includes(c) && loc[c] && typeof loc[c] === 'object') {
+      } else if (['ico', 'bud', 'carte', 'fx'].includes(c) && loc[c] && typeof loc[c] === 'object') {
         const o = { ...(rem[c] || {}) };
         for (const q of Object.keys(loc[c])) if (!eq(loc[c][q], (B[c] || {})[q])) o[q] = loc[c][q];
         for (const q of Object.keys(B[c] || {})) if (!(q in loc[c])) delete o[q];
@@ -147,7 +148,7 @@ const Calc = (() => {
 
   // Analisi delle spese tra i mesi `da` e `a` (inclusi, "AAAA-MM"; `da` vuoto = dal primo movimento). Solo tipo SPESE; i trasferimenti non contano.
   // `oggi` ("AAAA-MM-GG") serve per la media giornaliera del mese in corso.
-  const analisiSpese = (m, da, a, oggi) => {
+  const analisiSpese = (m, da, a, oggi, fissa = () => false) => {
     const mm = x => x.t.slice(0, 7), key = x => (x || '').trim().toLowerCase();
     const sp0 = m.filter(x => x.tipo === 'SPESE');
     const primo = sp0.map(mm).sort()[0] || a;
@@ -177,13 +178,33 @@ const Calc = (() => {
     const prima = da ? sp0.filter(x => dentro(x, sposta(d0, -mesiN), sposta(d0, -1))).reduce((t, x) => t + x.amt, 0) : null;
     const dm = mesiN === 1 ? (oggi && oggi.slice(0, 7) === a ? +oggi.slice(8, 10) : new Date(+a.slice(0, 4), +a.slice(5), 0).getDate()) : 0;
     const top = [...sp].sort((p, q) => q.amt - p.amt).slice(0, 5);
+    const fx = new Map(); let fisT = 0;
+    for (const x of sp) if (fissa(x.cat)) { fisT += x.amt; const k = key(x.cat); fx.set(k, { nome: (x.cat || '').trim(), v: (fx.get(k)?.v || 0) + x.amt }); }
+    const fisse = { tot: Math.round(fisT * 100) / 100, pct: tot ? fisT / tot * 100 : 0, cat: [...fx.values()].sort((p, q) => q.v - p.v), varTot: Math.round((tot - fisT) * 100) / 100 };
     return {
-      d0, mesiN, tot: Math.round(tot * 100) / 100, n: sp.length, entrate, netto: entrate - tot, media: sp.length ? tot / sp.length : 0,
+      fisse, d0, mesiN, tot: Math.round(tot * 100) / 100, n: sp.length, entrate, netto: entrate - tot, media: sp.length ? tot / sp.length : 0,
       mediaGiorno: dm ? tot / dm : 0, mediaMese: mesiN > 1 ? tot / mesiN : 0, prima, variaz: prima ? (tot - prima) / prima * 100 : null,
       cat, conto, dove, serie, sett, settN, gmax, top, giorniConSpese: giorni.size
     };
   };
 
-  return { effetti, saldi, storico, flusso, unisci, firma, morbida, catDef, tastiera, importo, eliminaCat, fondiCfg, analisiSpese };
+  // Spese spese di default considerate fisse (affitto, abbonamenti, treno, utenze...): si può cambiare categoria per categoria (cfg.fx).
+  const FISSE = /affitt|abbonam|treno|trasport|bollett|utenz|assicuraz|internet|telefon|mutuo|rata/i;
+  const fissaDef = (cat, fx = {}) => { const k = String(cat || '').trim().toLowerCase(); return k in fx ? !!fx[k] : FISSE.test(k); };
+
+  // Proiezione di fine mese: speso finora + quanto in media negli ultimi 3 mesi si spendeva dopo lo stesso giorno. null se mancano i mesi di confronto.
+  const proiezione = (m, mese, oggi) => {
+    const sposta = (y, k) => { const n = +y.slice(0, 4) * 12 + +y.slice(5) - 1 + k; return `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`; };
+    const giorniDi = y => new Date(+y.slice(0, 4), +y.slice(5), 0).getDate(), sp = m.filter(x => x.tipo === 'SPESE');
+    const cum = y => { const dd = giorniDi(y), c = Array(dd + 1).fill(0); for (const x of sp) if (x.t.startsWith(y)) c[+x.t.slice(8, 10)] += x.amt; for (let d = 1; d <= dd; d++) c[d] += c[d - 1]; return c; };
+    const dd = giorniDi(mese), giorno = oggi.startsWith(mese) ? +oggi.slice(8, 10) : dd, cur = cum(mese);
+    const prev = [1, 2, 3].map(k => sposta(mese, -k)).filter(y => sp.some(x => x.t.startsWith(y))).map(cum);
+    if (!prev.length) return null;
+    const a = (arr, f) => arr.reduce((t, c) => t + f(c), 0) / arr.length, a1 = (c, d) => c[Math.min(d, c.length - 1)];
+    const speso = cur[giorno], resto = a(prev, c => c[c.length - 1] - a1(c, giorno));
+    return { dd, giorno, speso, stima: speso + resto, media: a(prev, c => c[c.length - 1]), mesi: prev.length, cur: cur.slice(1, giorno + 1), rif: Array.from({ length: dd }, (_, i) => a(prev, c => a1(c, i + 1))) };
+  };
+
+  return { effetti, saldi, storico, flusso, unisci, firma, morbida, catDef, tastiera, importo, eliminaCat, fondiCfg, analisiSpese, fissaDef, proiezione };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

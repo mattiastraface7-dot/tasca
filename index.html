@@ -348,7 +348,7 @@ const dati = () => `${sez('Esporta e importa')}<div class="card"><small>Copia co
 let PK = null;
 function pickCat(nome) {
   const k = normCat(nome), d = $('#d'), base = Calc.catDef(nome) || ['k-alt', 'tag'], o = (S.cfg.ico || {})[k] || [];
-  const st = PK = { k: o[1] || base[0], i: o[0] || base[1], base, nome };
+  const st = PK = { k: o[1] || base[0], i: o[0] || base[1], base, nome, fx: Calc.fissaDef(nome, S.cfg.fx || {}) };
   st.draw = () => {
     if (st.del) {
       const u = Calc.eliminaCat(S.m, S.cfg, nome, '\u0001'), altre = elencoCat().filter(([c]) => normCat(c) !== k).map(([c]) => c);
@@ -366,6 +366,7 @@ function pickCat(nome) {
     <div class="lbl">Icona</div><div class="pk">${Object.entries(ICONSEL).map(([n, l]) => `<button type="button" class="${n === st.i ? 'on' : ''}" data-a="pki" data-i="${n}" title="${l}" aria-label="${l}">${svg(IC[n], 22)}</button>`).join('')}</div>
     <div class="lbl" style="margin-top:16px">Colore</div><div class="pk pc">${PAL.map(c => `<button type="button" class="${c} ${c === st.k ? 'on' : ''}" data-a="pkc" data-c="${c}" aria-label="Colore"></button>`).join('')}</div>
     <div class="bt"><button value="ok" class="p">Salva</button><button value="x" formnovalidate>Annulla</button><button type="button" data-a="pkr">Predefinita</button></div>
+    <div class="lbl" style="margin-top:16px">Pagina Spese</div><button type="button" class="btn" data-a="pkfx" aria-pressed="${st.fx}">Spesa fissa: ${st.fx ? 'sì' : 'no'}</button>
     <button type="button" class="btn" style="margin-top:12px;color:var(--sp)" data-a="pkdel">Elimina categoria</button></form>`;
   };
   d.className = '';
@@ -374,7 +375,9 @@ function pickCat(nome) {
     if (r !== 'ok') return;
     const ico = { ...(S.cfg.ico || {}) };
     if (st.k === base[0] && st.i === base[1]) delete ico[k]; else ico[k] = [st.i, st.k];
-    S.cfg.ico = ico; save();
+    S.cfg.ico = ico;
+    const fx = { ...(S.cfg.fx || {}) }; if (st.fx === Calc.fissaDef(nome, {})) delete fx[k]; else fx[k] = st.fx ? 1 : 0;
+    S.cfg.fx = fx; save();
   };
   st.draw(); d.showModal();
 }
@@ -607,7 +610,7 @@ function barreSp(serie, lab, evid) {
   return `<svg viewBox="0 0 300 ${H + 20}" width="100%" style="display:block;margin:0 auto;max-height:170px" role="img" aria-label="Andamento della spesa">${bar}<line x1="0" x2="300" y1="${H}" y2="${H}" style="stroke:var(--ln);stroke-width:1"/>${et}</svg>`;
 }
 function spesePage() {
-  const [da, a] = perSpese(), R = Calc.analisiSpese(S.m, da, a, new Date().toISOString().slice(0, 10)), sel = ui.ssel;
+  const [da, a] = perSpese(), oggi = new Date().toISOString().slice(0, 10), R = Calc.analisiSpese(S.m, da, a, oggi, c => Calc.fissaDef(c, S.cfg.fx || {})), sel = ui.ssel;
   const etichetta = ui.sp === 't' ? 'Da sempre' : ui.sp === 'a' ? a.slice(0, 4) : ui.sp === '3' ? `${meseBreve(da)} – ${mesi(a)}` : mesi(a);
   const prec = ui.sp === 'm' ? 'rispetto al mese prima' : ui.sp === '3' ? 'rispetto ai 3 mesi prima' : 'rispetto all\'anno prima';
   const head = `<header class="top"><button class="ibtn" data-a="back" aria-label="Indietro">${svg(IC.back)}</button><h1>Spese</h1></header>
@@ -626,6 +629,28 @@ function spesePage() {
   const it = R.cat.slice(0, 7).map(c => ({ v: c.v, nome: c.nome, col: KCOL[catStyle(c.nome).k] || '#5E7A75', c })), resto = R.cat.slice(7);
   if (resto.length) it.push({ v: resto.reduce((t, c) => t + c.v, 0), nome: 'Altre categorie', col: '#8A9693', c: { nome: 'Altre categorie', v: resto.reduce((t, c) => t + c.v, 0), n: resto.reduce((t, c) => t + c.n, 0), pct: resto.reduce((t, c) => t + c.pct, 0) } });
   const sl = it.map((x, i) => ({ ...x, attr: `class="go" data-a="ssel" data-i="${i}"` }));
+  const F = R.fisse, fv = (R.tot - F.tot) / R.tot * 100;
+  const fis = `<div class="card"><div class="ch"><span class="h">Fisse e variabili</span></div>
+    <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--s2)"><div style="width:${F.pct.toFixed(1)}%;background:var(--ac)"></div><div style="width:${fv.toFixed(1)}%;background:var(--am)"></div></div>
+    <div class="sg"><div><div class="lbl"><span style="color:var(--ac)">●</span> Fisse</div><b>${eur(F.tot)}</b><small class="mu">${pc1(F.pct)} del totale</small></div><div><div class="lbl"><span style="color:var(--am)">●</span> Variabili</div><b>${eur(F.varTot)}</b><small class="mu">${pc1(fv)} del totale</small></div></div>
+    ${F.cat.map(c => `<div class="row" style="min-height:48px;cursor:default"><div class="c"><b>${esc(c.nome)}</b></div><div class="a"><b>${eur(c.v)}</b></div></div>`).join('') || '<div class="mu" style="margin-top:10px">Nessuna categoria fissa in questo periodo.</div>'}
+    <small class="mu" style="display:block;margin-top:8px">Le fisse sono affitto, abbonamenti, treno e simili. Per cambiare una categoria: Altro › Categorie, tocca la categoria e imposta "Spesa fissa".</small></div>`;
+  const P = ui.sp === 'm' && a === mese0() ? Calc.proiezione(S.m, a, oggi) : null;
+  const proj = P ? (() => {
+    const W = 300, H = 100, mx = Math.max(P.stima, P.rif[P.dd - 1], P.speso, 1) * 1.05, X = d => (d - 1) / Math.max(1, P.dd - 1) * W, Y = v => H - v / mx * H;
+    const path = (arr, d0 = 1) => arr.map((v, i) => `${i ? 'L' : 'M'}${X(i + d0).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
+    const dl = P.stima - P.media, pc = P.media ? dl / P.media * 100 : 0;
+    return `<div class="card"><div class="ch"><span class="h">Proiezione di fine mese</span><span class="mu">stima</span></div>
+    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap"><span style="font-size:26px;font-weight:700;letter-spacing:-.02em">${eur(P.stima)}</span><span class="pill ${dl > 0 ? 'neg' : 'pos'}">${dl > 0 ? '+' : '−'}${Math.abs(pc).toFixed(0)}% <span class="mu" style="font-weight:500">sulla media</span></span></div>
+    <div class="mu" style="margin:4px 0 10px">A fine mese ti aspetti circa ${eur(P.stima)}. Negli ultimi ${P.mesi === 3 ? '3 mesi' : P.mesi === 1 ? 'mese' : P.mesi + ' mesi'} hai speso in media ${eur(P.media)}. Finora ${eur(P.speso)}.</div>
+    <svg viewBox="0 0 ${W} ${H + 18}" width="100%" style="display:block;margin:0 auto;max-height:190px" role="img" aria-label="Spesa accumulata nel mese">
+    <path d="${path(P.rif)}" style="fill:none;stroke:var(--mu);stroke-width:1.6;stroke-dasharray:4 3;opacity:.7"/>
+    <path d="M${X(P.giorno).toFixed(1)} ${Y(P.speso).toFixed(1)}L${X(P.dd).toFixed(1)} ${Y(P.stima).toFixed(1)}" style="fill:none;stroke:var(--sp);stroke-width:2;stroke-dasharray:1 4;stroke-linecap:round"/>
+    <path d="${path(P.cur)}" style="fill:none;stroke:var(--ac);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round"/>
+    <circle cx="${X(P.giorno).toFixed(1)}" cy="${Y(P.speso).toFixed(1)}" r="3.4" style="fill:var(--ac)"/>
+    <text x="0" y="${H + 14}" style="fill:var(--mu);font-size:9px">1</text><text x="${W}" y="${H + 14}" text-anchor="end" style="fill:var(--mu);font-size:9px">${P.dd}</text></svg>
+    <div class="mu" style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:6px"><span><span style="color:var(--ac)">●</span> questo mese</span><span><span style="color:var(--mu)">┄</span> media degli altri mesi</span><span><span style="color:var(--sp)">·····</span> stima</span></div></div>`;
+  })() : '';
   const cat = `<div class="card"><div class="ch"><span class="h">Per categoria</span><span class="mu">tocca per evidenziare</span></div>
     <div style="position:relative;width:220px;height:220px;margin:6px auto 8px">${ciambella(sl, sel)}
     <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 44px;pointer-events:none"><div style="font-size:21px;font-weight:700;letter-spacing:-.02em">${eur(sel == null || !it[sel] ? R.tot : it[sel].v)}</div><div class="mu">${sel == null || !it[sel] ? 'totale' : esc(it[sel].nome)}</div></div></div>
@@ -642,7 +667,7 @@ function spesePage() {
   const wmax = R.sett.indexOf(Math.max(...R.sett));
   const sett = `<div class="card"><div class="ch"><span class="h">Giorno della settimana</span></div>${barreSp(R.sett.map((v, i) => ({ e: GSET[i], v })), e => e, wmax)}<div class="mu" style="margin-top:8px">Spendi di più il <b style="color:var(--tx)">${['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'][wmax]}</b>: ${eur(R.sett[wmax])} (${R.settN[wmax]} movimenti)</div></div>`;
   const alte = `<div class="card"><div class="ch"><span class="h">Le spese più alte</span></div>${R.top.map(rigaMov).join('')}</div>`;
-  return head + `<div class="grid"><div>${riep}${cat}</div><div>${conti}${andam}${dove}${sett}${alte}</div></div>`;
+  return head + `<div class="grid"><div>${riep}${proj}${fis}${cat}</div><div>${conti}${andam}${dove}${sett}${alte}</div></div>`;
 }
 
 function det() {
@@ -849,6 +874,7 @@ const A = {
   cate: e => pickCat(e.dataset.c),
   cnew: () => dlg('Nuova categoria', () => [{ n: 'c', l: 'Nome', req: 1 }], { c: '' }, d => { const c = d.c.trim(); if (c) { nuovaCat(c); save(); } }),
   pki: e => { PK.i = e.dataset.i; PK.draw(); }, pkc: e => { PK.k = e.dataset.c; PK.draw(); }, pkr: () => { PK.k = PK.base[0]; PK.i = PK.base[1]; PK.draw(); },
+  pkfx: () => { PK.fx = !PK.fx; PK.draw(); },
   pkdel: () => { PK.del = 1; PK.err = 0; PK.draw(); }, pkno: () => { PK.del = 0; PK.draw(); },
   pkdo: () => {
     const dest = $('#pkdest')?.value || '', r = Calc.eliminaCat(S.m, S.cfg, PK.nome, dest);

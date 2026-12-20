@@ -129,3 +129,20 @@ console.log('ok icone categorie');
   assert.strictEqual(analisiSpese([], '2026-12', '2026-12', '2026-12-10').tot, 0);
   console.log('ok analisi spese');
 }
+
+// Spese fisse e proiezione di fine mese.
+{
+  const { analisiSpese, fissaDef, proiezione } = require('./calc.js');
+  assert.ok(fissaDef('Affitto') && fissaDef('Abbonamenti') && fissaDef('Treno') && !fissaDef('alimentari'));
+  assert.ok(!fissaDef('Affitto', { affitto: 0 }) && fissaDef('alimentari', { alimentari: 1 }));
+  const m = [{ tipo: 'SPESE', amt: 480, cat: 'Affitto', desc: 'Affitto', conto: 'x', t: '2026-12-01T09:00' }, { tipo: 'SPESE', amt: 20, cat: 'alimentari', desc: 'Conad', conto: 'x', t: '2026-12-02T09:00' }];
+  const r = analisiSpese(m, '2026-12', '2026-12', '2026-12-10', c => fissaDef(c));
+  assert.strictEqual(r.fisse.tot, 480); assert.strictEqual(r.fisse.varTot, 20); assert.strictEqual(Math.round(r.fisse.pct), 96); assert.strictEqual(r.fisse.cat[0].nome, 'Affitto');
+  // novembre: 480 il giorno 1 e 100 il giorno 20; ottobre: 480 il 1 e 200 il 25. A metà dicembre (giorno 10) restano da spendere 100 e 200 -> media 150
+  const h = [...m, { tipo: 'SPESE', amt: 480, t: '2026-11-01T09:00' }, { tipo: 'SPESE', amt: 100, t: '2026-11-20T09:00' }, { tipo: 'SPESE', amt: 480, t: '2026-10-01T09:00' }, { tipo: 'SPESE', amt: 200, t: '2026-10-25T09:00' }];
+  const p = proiezione(h, '2026-12', '2026-12-10');
+  assert.strictEqual(p.speso, 500); assert.strictEqual(p.stima, 650); assert.strictEqual(p.media, 630); assert.strictEqual(p.mesi, 2);
+  assert.strictEqual(p.cur.length, 10); assert.strictEqual(p.rif.length, 31); assert.strictEqual(p.rif[0], 480); assert.strictEqual(p.rif[30], 630);
+  assert.strictEqual(proiezione(m, '2026-12', '2026-12-10'), null);
+  console.log('ok fisse e proiezione');
+}
