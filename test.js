@@ -46,7 +46,7 @@ seg.forEach(([, c1, , c2, x, y], i) => {
 console.log('ok curva');
 
 // Tastierino dell'importo.
-const { tastiera, importo, catDef } = require('./calc.js');
+const { tastiera, importo, catDef, eliminaCat } = require('./calc.js');
 const digita = s => [...s].reduce((a, t) => tastiera(a, t), '');
 assert.strictEqual(digita('1485'), '1485');
 assert.strictEqual(digita('14,85'), '14,85');
@@ -69,3 +69,20 @@ assert.deepStrictEqual(catDef('Benzina'), ['k-veh', 'fuel']);
 assert.deepStrictEqual(catDef('Acquisti '), ['k-acq', 'bag']);
 assert.strictEqual(catDef('Qualcosa di nuovo'), null);
 console.log('ok icone categorie');
+
+// Eliminare una categoria: movimenti, pianificati e regole passano alla destinazione; budget e icona spariscono.
+{
+  const m = [{ id: 1, tipo: 'SPESE', cat: 'Regali ' }, { id: 2, tipo: 'SPESE', cat: 'bar' }, { id: 3, tipo: 'TRASFERIMENTO', cat: 'Trasferimento' }];
+  const cfg = { cat: ['bar', 'Regali'], bud: { Regali: 50, bar: 20 }, ico: { regali: ['gift', 'k-aff'] }, pian: [{ id: 'a', cat: 'regali' }], reg: [['ikea', 'Regali'], ['x', 'bar']], url: 'u' };
+  const r0 = eliminaCat(m, cfg, 'regali');
+  assert.ok(r0.errore && r0.usi === 3 && r0.m === m, 'serve una destinazione se la categoria è usata');
+  const r = eliminaCat(m, cfg, 'regali', 'bar');
+  assert.deepStrictEqual(r.m.map(x => x.cat), ['bar', 'bar', 'Trasferimento']);
+  assert.ok(r.m[0].dirty && !r.m[1].dirty && r.spostati === 1);
+  assert.deepStrictEqual(r.cfg.cat, ['bar']); assert.deepStrictEqual(r.cfg.bud, { bar: 20 }); assert.deepStrictEqual(r.cfg.ico, {});
+  assert.strictEqual(r.cfg.pian[0].cat, 'bar'); assert.deepStrictEqual(r.cfg.reg, [['ikea', 'bar'], ['x', 'bar']]); assert.strictEqual(r.cfg.url, 'u');
+  const v = eliminaCat([], { cat: ['Vuota', 'bar'], bud: {}, pian: [], reg: [] }, 'vuota');
+  assert.ok(!v.errore && v.usi === 0 && v.cfg.cat.length === 1);
+  assert.ok(eliminaCat(m, cfg, 'regali', 'Regali').errore, 'non si sposta su se stessa');
+  console.log('ok elimina categoria');
+}

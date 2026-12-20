@@ -102,6 +102,26 @@ const Calc = (() => {
   };
   const importo = a => +String(a).replace(',', '.') || 0;
 
-  return { effetti, saldi, storico, flusso, unisci, firma, morbida, catDef, tastiera, importo };
+  // Elimina una categoria (maiuscole e spazi non contano). Movimenti, pianificati e regole che la usano passano a `dest`;
+  // senza `dest` restano senza spostamenti solo se nessuno la usa. Budget e scelta di icona della categoria spariscono.
+  // Ritorna {m, cfg, spostati, usi}: `usi` conta movimenti, pianificati e regole coinvolti (se > 0 serve `dest`).
+  const eliminaCat = (m, cfg, nome, dest) => {
+    const k = x => (x || '').trim().toLowerCase(), kk = k(nome), d = (dest || '').trim();
+    const mv = m.filter(x => x.tipo !== 'TRASFERIMENTO' && k(x.cat) === kk);
+    const pian = (cfg.pian || []).filter(p => k(p.cat) === kk), reg = (cfg.reg || []).filter(r => k(r[1]) === kk);
+    const usi = mv.length + pian.length + reg.length;
+    if (usi && (!d || k(d) === kk)) return { m, cfg, spostati: 0, usi, errore: true };
+    const ico = { ...(cfg.ico || {}) }; delete ico[kk];
+    const bud = Object.fromEntries(Object.entries(cfg.bud || {}).filter(([c]) => k(c) !== kk));
+    const cat = (cfg.cat || []).filter(c => k(c) !== kk);
+    if (d && usi && !cat.some(c => k(c) === k(d))) cat.push(d);
+    return {
+      m: m.map(x => mv.includes(x) ? { ...x, cat: d, dirty: 1 } : x),
+      cfg: { ...cfg, cat, ico, bud, pian: (cfg.pian || []).map(p => k(p.cat) === kk ? { ...p, cat: d } : p), reg: (cfg.reg || []).map(r => k(r[1]) === kk ? [r[0], d] : r) },
+      spostati: mv.length, usi
+    };
+  };
+
+  return { effetti, saldi, storico, flusso, unisci, firma, morbida, catDef, tastiera, importo, eliminaCat };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

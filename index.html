@@ -330,7 +330,7 @@ function altro() {
   <h2>Dati</h2><div class="sc">${SR('backup', IC.sync, 'Backup foglio Google', S.err ? '<span class="neg">Errore</span>' : c.url ? 'Collegato' : 'Non collegato')}${SR('dati', IC.db, 'Esporta e importa', '')}</div>`;
 }
 function categorie() {
-  return `${sez('Categorie')}<p class="mu" style="margin:0 4px 14px">Tocca una categoria per scegliere icona e colore.</p>
+  return `${sez('Categorie')}<p class="mu" style="margin:0 4px 14px">Tocca una categoria per cambiare icona e colore o per eliminarla.</p>
   <div class="card" style="padding:4px 16px">${elencoCat().map(([c, n]) => { const cs = catStyle(c); return `<div class="row" data-a="cate" data-c="${esc(c)}"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div class="c"><b>${esc(c)}</b><small>${n} moviment${n === 1 ? 'o' : 'i'}</small></div>${svg(IC.next, 18)}</div>`; }).join('') || vuoto('Nessuna categoria', IC.grid)}</div>
   <button class="btn p" data-a="cnew">+ Nuova categoria</button>`;
 }
@@ -346,13 +346,25 @@ const dati = () => `${sez('Esporta e importa')}<div class="card"><small>Copia co
 let PK = null;
 function pickCat(nome) {
   const k = normCat(nome), d = $('#d'), base = Calc.catDef(nome) || ['k-alt', 'tag'], o = (S.cfg.ico || {})[k] || [];
-  const st = PK = { k: o[1] || base[0], i: o[0] || base[1], base };
+  const st = PK = { k: o[1] || base[0], i: o[0] || base[1], base, nome };
   st.draw = () => {
+    if (st.del) {
+      const u = Calc.eliminaCat(S.m, S.cfg, nome, '\u0001'), altre = elencoCat().filter(([c]) => normCat(c) !== k).map(([c]) => c);
+      const pz = S.m.filter(m => m.tipo !== 'TRASFERIMENTO' && normCat(m.cat) === k).length, nr = S.cfg.reg.filter(r => normCat(r[1]) === k).length, np = u.usi - pz - nr;
+      const parti = [pz && `${pz} moviment${pz === 1 ? 'o' : 'i'}`, np && `${np} pianificat${np === 1 ? 'o' : 'i'}`, nr && `${nr} regol${nr === 1 ? 'a' : 'e'}`].filter(Boolean).join(', ');
+      d.innerHTML = `<form method="dialog"><h3>Elimina «${esc(nome)}»</h3>
+      <p class="mu" style="margin:10px 0">${u.usi ? `La usano ${parti}. Passano alla categoria che scegli qui sotto, nessun movimento viene cancellato.` : 'Nessun movimento la usa: sparisce dall\'elenco.'}${Object.keys(S.cfg.bud).some(c => normCat(c) === k) ? ' Il budget di questa categoria viene tolto.' : ''}</p>
+      ${u.usi ? `<label>Sposta in<select id="pkdest"><option value="">Scegli…</option>${altre.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></label>` : ''}
+      ${st.err ? '<div class="err"><span>Scegli dove spostarli.</span></div>' : ''}
+      <div class="bt"><button type="button" class="p" data-a="pkdo">Elimina</button><button type="button" data-a="pkno">Indietro</button></div></form>`;
+      return;
+    }
     d.innerHTML = `<form method="dialog"><h3>${esc(nome)}</h3>
     <div style="display:flex;justify-content:center;margin:14px 0 6px"><div class="ico ${st.k}" style="width:72px;height:72px">${svg(IC[st.i], 36)}</div></div>
     <div class="lbl">Icona</div><div class="pk">${Object.entries(ICONSEL).map(([n, l]) => `<button type="button" class="${n === st.i ? 'on' : ''}" data-a="pki" data-i="${n}" title="${l}" aria-label="${l}">${svg(IC[n], 22)}</button>`).join('')}</div>
     <div class="lbl" style="margin-top:16px">Colore</div><div class="pk pc">${PAL.map(c => `<button type="button" class="${c} ${c === st.k ? 'on' : ''}" data-a="pkc" data-c="${c}" aria-label="Colore"></button>`).join('')}</div>
-    <div class="bt"><button value="ok" class="p">Salva</button><button value="x" formnovalidate>Annulla</button><button type="button" data-a="pkr">Predefinita</button></div></form>`;
+    <div class="bt"><button value="ok" class="p">Salva</button><button value="x" formnovalidate>Annulla</button><button type="button" data-a="pkr">Predefinita</button></div>
+    <button type="button" class="btn" style="margin-top:12px;color:var(--sp)" data-a="pkdel">Elimina categoria</button></form>`;
   };
   d.className = '';
   d.onclose = () => {
@@ -776,6 +788,12 @@ const A = {
   cate: e => pickCat(e.dataset.c),
   cnew: () => dlg('Nuova categoria', () => [{ n: 'c', l: 'Nome', req: 1 }], { c: '' }, d => { const c = d.c.trim(); if (c) { nuovaCat(c); save(); } }),
   pki: e => { PK.i = e.dataset.i; PK.draw(); }, pkc: e => { PK.k = e.dataset.c; PK.draw(); }, pkr: () => { PK.k = PK.base[0]; PK.i = PK.base[1]; PK.draw(); },
+  pkdel: () => { PK.del = 1; PK.err = 0; PK.draw(); }, pkno: () => { PK.del = 0; PK.draw(); },
+  pkdo: () => {
+    const dest = $('#pkdest')?.value || '', r = Calc.eliminaCat(S.m, S.cfg, PK.nome, dest);
+    if (r.errore) { PK.err = 1; return PK.draw(); }
+    S.m = r.m; S.cfg = r.cfg; $('#d').close('del'); save();
+  },
   mm: e => { ui.mese = shift(ui.mese, +e.dataset.k); render(); },
   flm: e => { const k = +e.dataset.k; ui.fl = ui.fl.length === 4 ? String(+ui.fl + k) : shift(ui.fl, k); render(); },
   flt: e => { const oggi = new Date().toISOString().slice(0, 7); ui.fl = e.dataset.k === 'a' ? ui.fl.slice(0, 4) : ui.fl.length === 4 ? (ui.fl === oggi.slice(0, 4) ? oggi : ui.fl + '-12') : ui.fl; render(); },
