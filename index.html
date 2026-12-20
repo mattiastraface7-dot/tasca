@@ -132,8 +132,9 @@ const DEF = {
   bud: {}, pian: [], reg: [], carte: {}, url: '', key: ''
 };
 let S = JSON.parse(localStorage[KEY] || 'null') || { m: [], del: [], cfg: DEF, sync: '' };
-// Conto Previdenza (fondo pensione, valore a mano, fuori dal patrimonio) e tassi del conto deposito, aggiunti una sola volta.
-if (!S.cfg.conti.some(c => c.n === 'Previdenza')) S.cfg.conti.push({ n: 'Previdenza', l: 'Fondo pensione', iniz: 0, dal: null, prev: 1 });
+// Conto Fondo pensione (valore a mano, fuori dal patrimonio) e tassi del conto deposito, aggiunti una sola volta. Il nome interno resta 'Previdenza': lo storico dei valori non cambia.
+{ const cp = S.cfg.conti.find(c => c.n === 'Previdenza');
+  if (!cp) S.cfg.conti.push({ n: 'Previdenza', l: 'Fondo pensione', iniz: 0, dal: null, prev: 1 }); else if (cp.l !== 'Fondo pensione') cp.l = 'Fondo pensione'; }
 if (!S.cfg.tassi) S.cfg.tassi = { 'Deposito Trade Rep': [['2000-01-01', 2.5], ['2026-12-23', 2.75]] };
 // Regole di partenza (negozi comuni), caricate una sola volta se non ce n'è nessuna.
 if (!S.cfg.reg.length && !S.cfg.regInit) {
@@ -642,7 +643,7 @@ function patrimonio() {
     <div style="display:flex;justify-content:space-between;gap:12px;margin:8px 0 12px"><div><div class="lbl">Liquidi</div><div style="font-size:22px;font-weight:700;margin-top:2px">${eurS(liq)}</div><div class="mu">${w.toFixed(1).replace('.', ',')}%</div></div><div class="a"><div class="lbl">Investiti</div><div style="font-size:22px;font-weight:700;margin-top:2px">${eurS(inv)}</div><div class="mu">${tot > 0 ? (100 - w).toFixed(1).replace('.', ',') : '0,0'}%</div></div></div>
     <div style="display:flex;gap:3px;height:14px"><div style="border-radius:8px 3px 3px 8px;background:var(--am);width:${w}%"></div><div style="border-radius:3px 8px 8px 3px;background:var(--ac);flex:1"></div></div>
     <button class="btn p" data-a="det" data-n="PAC FINECO" style="margin-top:16px;width:100%">Dettaglio investimenti</button></div>
-  ${cp ? `<div class="card go" data-a="det" data-n="${esc(cp.n)}" style="display:block"><div class="ch"><span class="h">Previdenza</span><span class="mu" style="display:flex;align-items:center;gap:2px">fuori dal patrimonio${svg(IC.next, 18)}</span></div>
+  ${cp ? `<div class="card go" data-a="det" data-n="${esc(cp.n)}" style="display:block"><div class="ch"><span class="h">Fondo pensione</span><span class="mu" style="display:flex;align-items:center;gap:2px">fuori dal patrimonio${svg(IC.next, 18)}</span></div>
     <div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline"><span class="mu">${esc(cp.l)}</span><b style="font-size:20px">${eurS(val(cp, sdTutti))}</b></div>
     <div class="mu" style="margin-top:6px">Patrimonio con la previdenza: <b style="color:var(--tx)">${eurS(tot + val(cp, sdTutti))}</b></div></div>` : ''}
   </div></div>`;
