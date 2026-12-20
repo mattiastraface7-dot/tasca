@@ -105,3 +105,27 @@ console.log('ok icone categorie');
   assert.deepStrictEqual(fondiCfg(null, { cat: ['q'] }, { cat: ['w'] }).cat, ['w', 'q']);
   console.log('ok unione config');
 }
+
+// Analisi spese: totali, percentuali per categoria e per conto, confronto col periodo prima.
+{
+  const { analisiSpese } = require('./calc.js');
+  const m = [
+    { tipo: 'SPESE', amt: 60, cat: 'Cibo', desc: 'Conad', conto: 'Contanti', t: '2026-12-02T10:00' },
+    { tipo: 'SPESE', amt: 30, cat: 'cibo ', desc: 'conad', conto: 'Conto intesa', t: '2026-12-02T20:00' },
+    { tipo: 'SPESE', amt: 10, cat: 'Treno', desc: 'Trenitalia', conto: 'Conto intesa', t: '2026-12-09T08:00' },
+    { tipo: 'SPESE', amt: 50, cat: 'Cibo', desc: 'Conad', conto: 'Contanti', t: '2026-11-05T08:00' },
+    { tipo: 'REDDITO', amt: 1000, cat: 'Stipendio', t: '2026-12-01T08:00', conto: 'Conto intesa' },
+    { tipo: 'TRASFERIMENTO', amt: 500, cat: 'Trasferimento', t: '2026-12-03T08:00', conto: 'A → B' }];
+  const r = analisiSpese(m, '2026-12', '2026-12', '2026-12-10');
+  assert.strictEqual(r.tot, 100); assert.strictEqual(r.n, 3); assert.strictEqual(r.entrate, 1000);
+  assert.deepStrictEqual(r.cat.map(c => [c.nome, c.v, Math.round(c.pct)]), [['Cibo', 90, 90], ['Treno', 10, 10]]);
+  assert.deepStrictEqual(r.conto.map(c => [c.nome, c.v]), [['Conto intesa', 40], ['Contanti', 60]].sort((a, b) => b[1] - a[1]));
+  assert.deepStrictEqual(r.dove[0].nome, 'Conad'); assert.strictEqual(r.dove[0].n, 2);
+  assert.strictEqual(r.prima, 50); assert.strictEqual(Math.round(r.variaz), 100);
+  assert.strictEqual(r.mediaGiorno, 10); assert.strictEqual(r.serie.length, 31); assert.strictEqual(r.serie[1].v, 90);
+  assert.deepStrictEqual(r.gmax, ['2026-12-02', 90]); assert.strictEqual(r.sett[2], 100); // mercoledì
+  const t = analisiSpese(m, '', '2026-12', '2026-12-10');
+  assert.strictEqual(t.tot, 150); assert.strictEqual(t.mesiN, 2); assert.strictEqual(t.serie.length, 2); assert.strictEqual(t.prima, null);
+  assert.strictEqual(analisiSpese([], '2026-12', '2026-12', '2026-12-10').tot, 0);
+  console.log('ok analisi spese');
+}

@@ -145,6 +145,45 @@ const Calc = (() => {
     return out;
   };
 
-  return { effetti, saldi, storico, flusso, unisci, firma, morbida, catDef, tastiera, importo, eliminaCat, fondiCfg };
+  // Analisi delle spese tra i mesi `da` e `a` (inclusi, "AAAA-MM"; `da` vuoto = dal primo movimento). Solo tipo SPESE; i trasferimenti non contano.
+  // `oggi` ("AAAA-MM-GG") serve per la media giornaliera del mese in corso.
+  const analisiSpese = (m, da, a, oggi) => {
+    const mm = x => x.t.slice(0, 7), key = x => (x || '').trim().toLowerCase();
+    const sp0 = m.filter(x => x.tipo === 'SPESE');
+    const primo = sp0.map(mm).sort()[0] || a;
+    const d0 = da || (primo < a ? primo : a);
+    const nm = (y, z) => (+z.slice(0, 4) - +y.slice(0, 4)) * 12 + +z.slice(5) - +y.slice(5) + 1;
+    const mesiN = Math.max(1, nm(d0, a));
+    const sposta = (y, k) => { const n = +y.slice(0, 4) * 12 + +y.slice(5) - 1 + k; return `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`; };
+    const dentro = (x, y, z) => mm(x) >= y && mm(x) <= z;
+    const sp = sp0.filter(x => dentro(x, d0, a)), en = m.filter(x => x.tipo === 'REDDITO' && dentro(x, d0, a));
+    const tot = sp.reduce((t, x) => t + x.amt, 0), entrate = en.reduce((t, x) => t + x.amt, 0);
+    const raggruppa = (f, nome) => {
+      const g = new Map();
+      for (const x of sp) { const k = key(f(x)) || '\u0000'; const e = g.get(k) || { nome: nome(x), v: 0, n: 0 }; e.v += x.amt; e.n++; g.set(k, e); }
+      return [...g.values()].sort((p, q) => q.v - p.v).map(e => ({ ...e, v: Math.round(e.v * 100) / 100, pct: tot ? e.v / tot * 100 : 0 }));
+    };
+    const cat = raggruppa(x => x.cat, x => (x.cat || '').trim() || 'Senza categoria');
+    const conto = raggruppa(x => x.conto, x => x.conto);
+    const dove = raggruppa(x => x.desc || x.cat, x => (x.desc || x.cat || '').trim() || 'Senza descrizione');
+    const giorni = new Map(); for (const x of sp) giorni.set(x.t.slice(0, 10), (giorni.get(x.t.slice(0, 10)) || 0) + x.amt);
+    const gmax = [...giorni.entries()].sort((p, q) => q[1] - p[1])[0] || null;
+    // andamento: un mese solo = un valore per giorno; più mesi = un valore per mese
+    let serie = [];
+    if (mesiN === 1) { const dd = new Date(+a.slice(0, 4), +a.slice(5), 0).getDate(); for (let g = 1; g <= dd; g++) serie.push({ e: String(g), v: giorni.get(`${a}-${String(g).padStart(2, '0')}`) || 0 }); }
+    else for (let i = 0; i < mesiN; i++) { const y = sposta(d0, i); serie.push({ e: y, v: sp.filter(x => mm(x) === y).reduce((t, x) => t + x.amt, 0) }); }
+    const sett = [0, 0, 0, 0, 0, 0, 0], settN = [0, 0, 0, 0, 0, 0, 0];
+    for (const x of sp) { const w = (new Date(x.t.slice(0, 10) + 'T12:00:00').getDay() + 6) % 7; sett[w] += x.amt; settN[w]++; }
+    const prima = da ? sp0.filter(x => dentro(x, sposta(d0, -mesiN), sposta(d0, -1))).reduce((t, x) => t + x.amt, 0) : null;
+    const dm = mesiN === 1 ? (oggi && oggi.slice(0, 7) === a ? +oggi.slice(8, 10) : new Date(+a.slice(0, 4), +a.slice(5), 0).getDate()) : 0;
+    const top = [...sp].sort((p, q) => q.amt - p.amt).slice(0, 5);
+    return {
+      d0, mesiN, tot: Math.round(tot * 100) / 100, n: sp.length, entrate, netto: entrate - tot, media: sp.length ? tot / sp.length : 0,
+      mediaGiorno: dm ? tot / dm : 0, mediaMese: mesiN > 1 ? tot / mesiN : 0, prima, variaz: prima ? (tot - prima) / prima * 100 : null,
+      cat, conto, dove, serie, sett, settN, gmax, top, giorniConSpese: giorni.size
+    };
+  };
+
+  return { effetti, saldi, storico, flusso, unisci, firma, morbida, catDef, tastiera, importo, eliminaCat, fondiCfg, analisiSpese };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

@@ -116,7 +116,7 @@ dialog.sheet[open]{display:flex;flex-direction:column}
 <script src="calc.js"></script>
 <script>
 const KEY = 'tasca.v1';
-const VERSIONE = '14 · 20 dic'; // da cambiare insieme al nome della cache in sw.js, così si vede se un dispositivo è rimasto indietro
+const VERSIONE = '15 · 20 dic'; // da cambiare insieme al nome della cache in sw.js, così si vede se un dispositivo è rimasto indietro
 const TIPI = [['SPESE', 'Spesa'], ['REDDITO', 'Entrata'], ['TRASFERIMENTO', 'Trasferimento'], ['RISPARMI', 'Risparmio']];
 // Nessun dato personale nel codice: i valori veri arrivano dal foglio o dall'import.
 const DEF = {
@@ -137,7 +137,7 @@ if (!S.cfg.reg.length && !S.cfg.regInit) {
     ['netflix|spotify|claude|anthropic|apple.com', 'Abbonamenti'], ['bar|caff|ristorante|pizz|sushi|gelat|mcdonald|burger|osteria', 'Bar, Caffè, ristorante'], ['farmacia|tigot', 'Salute'], ['amazon|aliexpress', 'elettronica e accessori']];
   localStorage[KEY] = JSON.stringify(S);
 }
-let ui = { hide: localStorage['tasca.hide'] === '1', sel: null, det: null, per: 1, n: 15, tab: 'home', mese: new Date().toISOString().slice(0, 7), fl: new Date().toISOString().slice(0, 7), conto: '', cat: '', q: '' };
+let ui = { sp: 'm', ssel: null, hide: localStorage['tasca.hide'] === '1', sel: null, det: null, per: 1, n: 15, tab: 'home', mese: new Date().toISOString().slice(0, 7), fl: new Date().toISOString().slice(0, 7), conto: '', cat: '', q: '' };
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -258,7 +258,7 @@ function home() {
   <div class="ch" style="padding:0 4px"><span class="h">Conti</span></div>
   <div class="duo">${S.cfg.conti.map(c => { const cs = contoStyle(c.n); return `<div class="card go" data-a="det" data-n="${esc(c.n)}"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div><div class="mu">${esc(c.l)}</div><div style="font-size:18px;font-weight:700;letter-spacing:-.01em;margin-top:2px">${eurS(val(c))}</div>${mv(c) == null ? '' : `<div class="${mv(c) >= sd[c.n] ? 'pos' : 'neg'}" style="font-size:13px;margin-top:2px">versato ${eurS(sd[c.n])} · ${mv(c) >= sd[c.n] ? '+' : ''}${eurS(mv(c) - sd[c.n])}</div>`}</div></div>`; }).join('')}</div>
   </div><div>
-  <div class="card"><div class="ch"><span class="h">Spese</span></div>${meseNav()}
+  <div class="card go" data-a="spese" style="display:block"><div class="ch"><span class="h">Spese</span><span class="mu" style="display:flex;align-items:center;gap:2px">Dettagli${svg(IC.next, 18)}</span></div>${meseNav()}
     <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px"><span class="neg" style="font-size:26px;font-weight:700;letter-spacing:-.02em">${eur(sp)}</span><span class="mu">entrate ${eur(en)}</span></div>
     ${top.length ? top.map(([c, v]) => `<div class="go" data-a="cat" data-c="${c === 'Altre categorie' ? '' : esc(c)}" style="padding:7px 0"><div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:600">${esc(c)}</span><b>${eur(v)}</b></div><div class="trk"><div class="fill ${c === 'Altre categorie' ? 'k-alt' : catStyle(c).k}" style="width:${Math.max(v / max * 100, 2.5)}%"></div></div></div>`).join('') : vuoto('Nessuna spesa in questo mese', IC.pie)}</div>
   </div></div>
@@ -590,9 +590,64 @@ function patrimonio() {
   </div></div>`;
 }
 
+// ---------- Dettaglio spese (si apre dal riquadro Spese della Home) ----------
+const KCOL = { 'k-aff': '#BF6A10', 'k-veh': '#7B4FD6', 'k-reg': '#1F7FC0', 'k-vac': '#2B8A3E', 'k-rist': '#CF3B67', 'k-casa': '#2F6FDB', 'k-spesa': '#0E7C74', 'k-ent': '#1A7448', 'k-alt': '#5E7A75', 'k-cont': '#B7791F', 'k-tr': '#4E6A8A', 'k-int': '#0E7C74', 'k-fin': '#2F6FDB', 'k-rev': '#6B5BD6', 'k-el': '#0F8FA8', 'k-acq': '#A3487E', 'k-abb': '#C2563A', 'k-svg': '#D1478B', 'k-istr': '#3E5CA8', 'k-trn': '#4F7F9F' };
+const GSET = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'], PERSP = [['m', 'Mese'], ['3', '3 mesi'], ['a', 'Anno'], ['t', 'Sempre']];
+const mese0 = () => new Date().toISOString().slice(0, 7);
+function perSpese() {
+  const a = ui.mese, anno = a.slice(0, 4);
+  return ui.sp === '3' ? [shift(a, -2), a] : ui.sp === 'a' ? [anno + '-01', anno === mese0().slice(0, 4) ? mese0() : anno + '-12'] : ui.sp === 't' ? ['', mese0()] : [a, a];
+}
+const meseBreve = y => new Date(y + '-15').toLocaleDateString('it-IT', { month: 'short' }).replace('.', '');
+function barreSp(serie, lab, evid) {
+  const n = serie.length, mx = Math.max(...serie.map(x => x.v), 1), w = 300 / n, H = 90;
+  const bar = serie.map((x, i) => { const h = x.v ? Math.max(2, x.v / mx * H) : 0; return `<rect x="${(i * w + w * .12).toFixed(2)}" y="${(H - h).toFixed(2)}" width="${(w * .76).toFixed(2)}" height="${h.toFixed(2)}" rx="${Math.min(3, w * .3).toFixed(1)}" style="fill:${i === evid ? 'var(--sp)' : 'var(--ac)'};opacity:${x.v ? 1 : 0}"/>`; }).join('');
+  const idx = n > 12 ? [0, 9, 19, n - 1].filter((v, i, a) => v < n && a.indexOf(v) === i) : serie.map((_, i) => i);
+  const et = idx.map(i => `<text x="${(i * w + w / 2).toFixed(2)}" y="${H + 14}" text-anchor="middle" style="fill:var(--mu);font-size:9px">${esc(lab(serie[i].e))}</text>`).join('');
+  return `<svg viewBox="0 0 300 ${H + 20}" width="100%" style="display:block;margin:0 auto;max-height:170px" role="img" aria-label="Andamento della spesa">${bar}<line x1="0" x2="300" y1="${H}" y2="${H}" style="stroke:var(--ln);stroke-width:1"/>${et}</svg>`;
+}
+function spesePage() {
+  const [da, a] = perSpese(), R = Calc.analisiSpese(S.m, da, a, new Date().toISOString().slice(0, 10)), sel = ui.ssel;
+  const etichetta = ui.sp === 't' ? 'Da sempre' : ui.sp === 'a' ? a.slice(0, 4) : ui.sp === '3' ? `${meseBreve(da)} – ${mesi(a)}` : mesi(a);
+  const prec = ui.sp === 'm' ? 'rispetto al mese prima' : ui.sp === '3' ? 'rispetto ai 3 mesi prima' : 'rispetto all\'anno prima';
+  const head = `<header class="top"><button class="ibtn" data-a="back" aria-label="Indietro">${svg(IC.back)}</button><h1>Spese</h1></header>
+  <div class="chips">${PERSP.map(([k, l]) => `<button class="chip ${ui.sp === k ? 'on' : ''}" data-a="spper" data-p="${k}">${l}</button>`).join('')}</div>
+  ${ui.sp === 't' ? '' : `<div class="mese"><button class="ibtn" data-a="spmm" data-k="-1" aria-label="Indietro nel tempo">${svg(IC.back)}</button><span class="h">${esc(etichetta)}</span><button class="ibtn" data-a="spmm" data-k="1" aria-label="Avanti nel tempo">${svg(IC.next)}</button></div>`}`;
+  if (!R.n) return head + `<div class="card">${vuoto('Nessuna spesa in questo periodo', IC.pie)}</div>`;
+  const v = R.variaz, g = R.gmax, top1 = R.cat[0];
+  const sg = (l, x, sub = '') => `<div><div class="lbl">${l}</div><b>${x}</b>${sub ? `<small class="mu">${sub}</small>` : ''}</div>`;
+  const dt = d => new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
+  const riep = `<div class="card"><div class="lbl">Speso${ui.sp === 't' ? ' in totale' : ''}</div>
+    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="neg" style="font-size:30px;font-weight:700;letter-spacing:-.02em">${eur(R.tot)}</span>
+    ${v == null ? '' : `<span class="pill ${v > 0 ? 'neg' : 'pos'}">${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(0)}% <span class="mu" style="font-weight:500">${prec}</span></span>`}</div>
+    <div class="sg">${sg('Entrate', eur(R.entrate))}${sg(R.netto >= 0 ? 'Rimasto' : 'In più', eur(Math.abs(R.netto)), 'entrate − spese')}
+    ${sg('Movimenti', R.n, `${R.giorniConSpese} giorni con spese`)}${sg('Spesa media', eur(R.media), 'per movimento')}
+    ${R.mesiN === 1 ? sg('Al giorno', eur(R.mediaGiorno), 'in media') : sg('Al mese', eur(R.mediaMese), 'in media')}${g ? sg('Giorno più caro', eur(g[1]), dt(g[0])) : ''}</div></div>`;
+  const it = R.cat.slice(0, 7).map(c => ({ v: c.v, nome: c.nome, col: KCOL[catStyle(c.nome).k] || '#5E7A75', c })), resto = R.cat.slice(7);
+  if (resto.length) it.push({ v: resto.reduce((t, c) => t + c.v, 0), nome: 'Altre categorie', col: '#8A9693', c: { nome: 'Altre categorie', v: resto.reduce((t, c) => t + c.v, 0), n: resto.reduce((t, c) => t + c.n, 0), pct: resto.reduce((t, c) => t + c.pct, 0) } });
+  const sl = it.map((x, i) => ({ ...x, attr: `class="go" data-a="ssel" data-i="${i}"` }));
+  const cat = `<div class="card"><div class="ch"><span class="h">Per categoria</span><span class="mu">tocca per evidenziare</span></div>
+    <div style="position:relative;width:220px;height:220px;margin:6px auto 8px">${ciambella(sl, sel)}
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 44px;pointer-events:none"><div style="font-size:21px;font-weight:700;letter-spacing:-.02em">${eur(sel == null || !it[sel] ? R.tot : it[sel].v)}</div><div class="mu">${sel == null || !it[sel] ? 'totale' : esc(it[sel].nome)}</div></div></div>
+    <div class="mu" style="margin:0 0 8px">Categoria più cara: <b style="color:var(--tx)">${esc(top1.nome)}</b>, ${pc1(top1.pct)} del totale</div>
+    ${it.map((x, i) => { const cs = catStyle(x.nome), alt = x.nome === 'Altre categorie'; return `<div class="row" ${alt || ui.sp !== 'm' ? `data-a="ssel" data-i="${i}"` : `data-a="cat" data-c="${esc(x.nome)}"`} style="min-height:56px;flex-wrap:wrap"><div class="ico s ${alt ? 'k-alt' : cs.k}">${svg(alt ? IC.grid : cs.i, 20)}</div><div class="c"><b>${esc(x.nome)}</b><small>${x.c.n} moviment${x.c.n === 1 ? 'o' : 'i'}</small></div><div class="a"><b>${eur(x.v)}</b><small>${pc1(x.c.pct)}</small></div><div class="trk" style="flex-basis:100%"><div class="fill" style="width:${x.c.pct.toFixed(1)}%;background:${x.col}"></div></div></div>`; }).join('')}</div>`;
+  const cnt = R.conto.map(c => { const cs = contoStyle(c.nome); return `<div class="row" style="min-height:56px;flex-wrap:wrap;cursor:default"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div class="c"><b>${esc(nomeConto(c.nome))}</b><small>${c.n} moviment${c.n === 1 ? 'o' : 'i'}</small></div><div class="a"><b>${eur(c.v)}</b><small>${pc1(c.pct)}</small></div><div class="trk" style="flex-basis:100%"><div class="fill" style="width:${c.pct.toFixed(1)}%;background:${KCOL[cs.k] || '#5E7A75'}"></div></div></div>`; }).join('');
+  const cash = R.conto.find(c => c.nome === 'Contanti');
+  const conti = `<div class="card"><div class="ch"><span class="h">Per conto</span></div>${R.conto.length > 1 && cash ? `<div class="mu" style="margin-bottom:8px">In contanti: <b style="color:var(--tx)">${pc1(cash.pct)}</b> · con gli altri conti: <b style="color:var(--tx)">${pc1(100 - cash.pct)}</b></div>` : ''}${cnt}</div>`;
+  const imax = R.serie.reduce((b, x, i) => x.v > R.serie[b].v ? i : b, 0);
+  const lab = R.mesiN === 1 ? e => e : e => meseBreve(e) + (R.mesiN > 12 || ui.sp === 't' ? ' ' + e.slice(2, 4) : '');
+  const andam = `<div class="card"><div class="ch"><span class="h">Andamento</span><span class="mu">${R.mesiN === 1 ? 'per giorno' : 'per mese'}</span></div>${barreSp(R.serie, lab, imax)}
+    <div class="mu" style="margin-top:8px">${R.mesiN === 1 ? 'Giorno' : 'Mese'} più alto: <b style="color:var(--tx)">${R.mesiN === 1 ? 'il ' + R.serie[imax].e : mesi(R.serie[imax].e)}</b>, ${eur(R.serie[imax].v)}</div></div>`;
+  const dove = `<div class="card"><div class="ch"><span class="h">Dove spendi di più</span><span class="mu">per descrizione</span></div>${R.dove.slice(0, 8).map(x => `<div class="row" style="min-height:52px;cursor:default"><div class="c"><b>${esc(x.nome)}</b><small>${x.n} volt${x.n === 1 ? 'a' : 'e'}</small></div><div class="a"><b>${eur(x.v)}</b><small>${pc1(x.pct)}</small></div></div>`).join('')}</div>`;
+  const wmax = R.sett.indexOf(Math.max(...R.sett));
+  const sett = `<div class="card"><div class="ch"><span class="h">Giorno della settimana</span></div>${barreSp(R.sett.map((v, i) => ({ e: GSET[i], v })), e => e, wmax)}<div class="mu" style="margin-top:8px">Spendi di più il <b style="color:var(--tx)">${['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'][wmax]}</b>: ${eur(R.sett[wmax])} (${R.settN[wmax]} movimenti)</div></div>`;
+  const alte = `<div class="card"><div class="ch"><span class="h">Le spese più alte</span></div>${R.top.map(rigaMov).join('')}</div>`;
+  return head + `<div class="grid"><div>${riep}${cat}</div><div>${conti}${andam}${dove}${sett}${alte}</div></div>`;
+}
+
 function det() {
   const D = ui.det;
-  return D.k === 'pat' ? patrimonio() : D.k === 'pac' ? pacPage() : contoDet(D.n);
+  return D.k === 'pat' ? patrimonio() : D.k === 'pac' ? pacPage() : D.k === 'spese' ? spesePage() : contoDet(D.n);
 }
 const vai = d => { ui.det = d; ui.n = 15; render(); scrollTo(0, 0); };
 
@@ -768,6 +823,10 @@ const A = {
   cat: e => { ui.prev = ui.tab; ui.tab = 'mov'; ui.cat = e.dataset.c; ui.q = ui.conto = ''; render(); scrollTo(0, 0); },
   nocat: () => { ui.cat = ''; render(); },
   inv: () => vai({ k: 'conto', n: 'PAC FINECO' }),
+  spese: () => { ui.sp = ui.sp || 'm'; ui.ssel = null; vai({ k: 'spese' }); },
+  spper: e => { ui.sp = e.dataset.p; ui.ssel = null; render(); },
+  spmm: e => { ui.mese = shift(ui.mese, +e.dataset.k * (ui.sp === 'a' ? 12 : 1)); ui.ssel = null; render(); },
+  ssel: e => { const i = +e.dataset.i; ui.ssel = ui.ssel === i ? null : i; render(); },
   det: e => vai({ k: 'conto', n: e.dataset.n }), pat: () => vai({ k: 'pat' }), pac: () => vai({ k: 'pac' }),
   back: () => vai(ui.det.k === 'pac' ? { k: 'conto', n: 'PAC FINECO' } : null),
   per: e => { ui.per = +e.dataset.i; render(); }, piu: () => { ui.n += 15; render(); }, meno: () => { ui.n = 15; render(); },
