@@ -60,6 +60,8 @@ dialog label{display:block;margin:10px 0;font-size:13px;color:var(--mu)}dialog l
 .yl{position:absolute;left:-44px;width:38px;text-align:right;transform:translateY(-50%);font-size:12px;color:var(--mu)}
 .xl{display:flex;justify-content:space-between;margin:8px 6px 0 44px;font-size:12px;color:var(--mu)}
 .dot{position:absolute;width:12px;height:12px;border-radius:50%;background:var(--ac);border:2px solid var(--s1);transform:translate(-50%,-50%)}
+.anx{position:relative;height:180px;margin:10px 4px 30px 54px}.anx .g{position:absolute;left:0;right:0;border-top:1px solid var(--ln);height:0}.anx .g span,.anx .avg span{position:absolute;right:calc(100% + 8px);top:-8px;font-size:11px;color:var(--mu);white-space:nowrap}.anx .avg{position:absolute;left:0;right:0;border-top:1.5px dashed var(--sp);height:0;z-index:2;pointer-events:none;opacity:.75}.anx .avg span{color:var(--sp);right:0;top:-17px;background:var(--s1);padding:0 4px;border-radius:4px;font-weight:600}.anx .cols{position:absolute;inset:0;display:flex;gap:2px;align-items:stretch;z-index:1}.anx .col{flex:1;display:flex;align-items:flex-end;cursor:pointer;min-width:0}.anx .col i{display:block;width:100%;background:var(--ac);border-radius:4px 4px 0 0;opacity:.85}.anx .col.on i{background:var(--am);opacity:1}.anx .xt{position:absolute;top:calc(100% + 8px);transform:translateX(-50%);font-size:11px;color:var(--mu);white-space:nowrap}
+.sp5>div:last-child:nth-child(odd){grid-column:1/-1}
 .chips{display:flex;gap:2px;padding:4px;border-radius:16px;background:var(--s2);margin:16px 0 14px}.chip{flex:1;min-height:36px;border:0;border-radius:12px;background:none;font-weight:600;font-size:13px;color:var(--mu)}.chip.on{background:var(--s1);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .note{font-size:13px;color:var(--mu);line-height:1.45}
 .bars{display:flex;align-items:flex-end;gap:4px;height:170px}.bars>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;height:100%}.bars i{display:block;width:100%;border-radius:8px 8px 3px 3px;background:var(--ac)}.bars span{font-size:11px;color:var(--mu);white-space:nowrap}
@@ -116,7 +118,7 @@ dialog.sheet[open]{display:flex;flex-direction:column}
 <script src="calc.js"></script>
 <script>
 const KEY = 'tasca.v1';
-const VERSIONE = '15 · 20 dic'; // da cambiare insieme al nome della cache in sw.js, così si vede se un dispositivo è rimasto indietro
+const VERSIONE = '16 · 20 dic'; // da cambiare insieme al nome della cache in sw.js, così si vede se un dispositivo è rimasto indietro
 const TIPI = [['SPESE', 'Spesa'], ['REDDITO', 'Entrata'], ['TRASFERIMENTO', 'Trasferimento'], ['RISPARMI', 'Risparmio']];
 // Nessun dato personale nel codice: i valori veri arrivano dal foglio o dall'import.
 const DEF = {
@@ -596,18 +598,24 @@ function patrimonio() {
 // ---------- Dettaglio spese (si apre dal riquadro Spese della Home) ----------
 const KCOL = { 'k-aff': '#BF6A10', 'k-veh': '#7B4FD6', 'k-reg': '#1F7FC0', 'k-vac': '#2B8A3E', 'k-rist': '#CF3B67', 'k-casa': '#2F6FDB', 'k-spesa': '#0E7C74', 'k-ent': '#1A7448', 'k-alt': '#5E7A75', 'k-cont': '#B7791F', 'k-tr': '#4E6A8A', 'k-int': '#0E7C74', 'k-fin': '#2F6FDB', 'k-rev': '#6B5BD6', 'k-el': '#0F8FA8', 'k-acq': '#A3487E', 'k-abb': '#C2563A', 'k-svg': '#D1478B', 'k-istr': '#3E5CA8', 'k-trn': '#4F7F9F' };
 const GSET = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'], PERSP = [['m', 'Mese'], ['3', '3 mesi'], ['a', 'Anno'], ['t', 'Sempre']];
+const dtB = d => new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
 const mese0 = () => new Date().toISOString().slice(0, 7);
 function perSpese() {
   const a = ui.mese, anno = a.slice(0, 4);
   return ui.sp === '3' ? [shift(a, -2), a] : ui.sp === 'a' ? [anno + '-01', anno === mese0().slice(0, 4) ? mese0() : anno + '-12'] : ui.sp === 't' ? ['', mese0()] : [a, a];
 }
 const meseBreve = y => new Date(y + '-15').toLocaleDateString('it-IT', { month: 'short' }).replace('.', '');
-function barreSp(serie, lab, evid) {
-  const n = serie.length, mx = Math.max(...serie.map(x => x.v), 1), w = 300 / n, H = 90;
-  const bar = serie.map((x, i) => { const h = x.v ? Math.max(2, x.v / mx * H) : 0; return `<rect x="${(i * w + w * .12).toFixed(2)}" y="${(H - h).toFixed(2)}" width="${(w * .76).toFixed(2)}" height="${h.toFixed(2)}" rx="${Math.min(3, w * .3).toFixed(1)}" style="fill:${i === evid ? 'var(--sp)' : 'var(--ac)'};opacity:${x.v ? 1 : 0}"/>`; }).join('');
-  const idx = n > 12 ? [0, 9, 19, n - 1].filter((v, i, a) => v < n && a.indexOf(v) === i) : serie.map((_, i) => i);
-  const et = idx.map(i => `<text x="${(i * w + w / 2).toFixed(2)}" y="${H + 14}" text-anchor="middle" style="fill:var(--mu);font-size:9px">${esc(lab(serie[i].e))}</text>`).join('');
-  return `<svg viewBox="0 0 300 ${H + 20}" width="100%" style="display:block;margin:0 auto;max-height:170px" role="img" aria-label="Andamento della spesa">${bar}<line x1="0" x2="300" y1="${H}" y2="${H}" style="stroke:var(--ln);stroke-width:1"/>${et}</svg>`;
+// Grafico dell'andamento in HTML (testo nitido a ogni larghezza): asse con importi, griglia, riga della media, barre toccabili.
+function nice(mx) { const e = Math.pow(10, Math.floor(Math.log10(mx || 1))), f = mx / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; }
+function andamentoSp(R, sel, lab, media) {
+  const n = R.serie.length, top = nice(Math.max(...R.serie.map(x => x.v), 1)), pc = v => (v / top * 100).toFixed(2);
+  const gg = R.mesiN === 1, passo = gg ? 5 : Math.max(1, Math.ceil(n / 7)), xs = R.serie.map((_, i) => i).filter(i => gg ? i === 0 || (i + 1) % passo === 0 : i % passo === 0);
+  if (gg && n - 1 - xs[xs.length - 1] >= 3) xs.push(n - 1);
+  return `<div class="anx" role="img" aria-label="Andamento della spesa">
+    ${[0, .5, 1].map(f => `<div class="g" style="bottom:${f * 100}%"><span>${eur0(top * f)}</span></div>`).join('')}
+    ${media ? `<div class="avg" style="bottom:${pc(media)}%"></div>` : ''}
+    <div class="cols">${R.serie.map((x, i) => `<div class="col ${sel === i ? 'on' : ''}" data-a="sbar" data-i="${i}" title="${esc(lab(x.e))}: ${eur(x.v)}"><i style="height:${x.v ? Math.max(1.5, pc(x.v)) : 0}%"></i></div>`).join('')}</div>
+    ${xs.map(i => `<span class="xt" style="left:${((i + .5) / n * 100).toFixed(2)}%">${esc(R.mesiN === 1 ? R.serie[i].e : lab(R.serie[i].e))}</span>`).join('')}</div>`;
 }
 function spesePage() {
   const [da, a] = perSpese(), oggi = new Date().toISOString().slice(0, 10), R = Calc.analisiSpese(S.m, da, a, oggi, c => Calc.fissaDef(c, S.cfg.fx || {})), sel = ui.ssel;
@@ -623,9 +631,9 @@ function spesePage() {
   const riep = `<div class="card"><div class="lbl">Speso${ui.sp === 't' ? ' in totale' : ''}</div>
     <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="neg" style="font-size:30px;font-weight:700;letter-spacing:-.02em">${eur(R.tot)}</span>
     ${v == null ? '' : `<span class="pill ${v > 0 ? 'neg' : 'pos'}">${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(0)}% <span class="mu" style="font-weight:500">${prec}</span></span>`}</div>
-    <div class="sg">${sg('Entrate', eur(R.entrate))}${sg(R.netto >= 0 ? 'Rimasto' : 'In più', eur(Math.abs(R.netto)), 'entrate − spese')}
+    <div class="sg sp5">${sg('Entrate', eur(R.entrate))}${sg(R.netto >= 0 ? 'Rimasto' : 'In più', eur(Math.abs(R.netto)), 'entrate − spese')}
     ${sg('Movimenti', R.n, `${R.giorniConSpese} giorni con spese`)}${sg('Spesa media', eur(R.media), 'per movimento')}
-    ${R.mesiN === 1 ? sg('Al giorno', eur(R.mediaGiorno), 'in media') : sg('Al mese', eur(R.mediaMese), 'in media')}${g ? sg('Giorno più caro', eur(g[1]), dt(g[0])) : ''}</div></div>`;
+    ${R.mesiN === 1 ? sg('Al giorno', eur(R.mediaGiorno), 'in media') : sg('Al mese', eur(R.mediaMese), 'in media')}</div></div>`;
   const it = R.cat.slice(0, 7).map(c => ({ v: c.v, nome: c.nome, col: KCOL[catStyle(c.nome).k] || '#5E7A75', c })), resto = R.cat.slice(7);
   if (resto.length) it.push({ v: resto.reduce((t, c) => t + c.v, 0), nome: 'Altre categorie', col: '#8A9693', c: { nome: 'Altre categorie', v: resto.reduce((t, c) => t + c.v, 0), n: resto.reduce((t, c) => t + c.n, 0), pct: resto.reduce((t, c) => t + c.pct, 0) } });
   const sl = it.map((x, i) => ({ ...x, attr: `class="go" data-a="ssel" data-i="${i}"` }));
@@ -659,15 +667,14 @@ function spesePage() {
   const cnt = R.conto.map(c => { const cs = contoStyle(c.nome); return `<div class="row" style="min-height:56px;flex-wrap:wrap;cursor:default"><div class="ico s ${cs.k}">${svg(cs.i, 20)}</div><div class="c"><b>${esc(nomeConto(c.nome))}</b><small>${c.n} moviment${c.n === 1 ? 'o' : 'i'}</small></div><div class="a"><b>${eur(c.v)}</b><small>${pc1(c.pct)}</small></div><div class="trk" style="flex-basis:100%"><div class="fill" style="width:${c.pct.toFixed(1)}%;background:${KCOL[cs.k] || '#5E7A75'}"></div></div></div>`; }).join('');
   const cash = R.conto.find(c => c.nome === 'Contanti');
   const conti = `<div class="card"><div class="ch"><span class="h">Per conto</span></div>${R.conto.length > 1 && cash ? `<div class="mu" style="margin-bottom:8px">In contanti: <b style="color:var(--tx)">${pc1(cash.pct)}</b> · con gli altri conti: <b style="color:var(--tx)">${pc1(100 - cash.pct)}</b></div>` : ''}${cnt}</div>`;
-  const imax = R.serie.reduce((b, x, i) => x.v > R.serie[b].v ? i : b, 0);
-  const lab = R.mesiN === 1 ? e => e : e => meseBreve(e) + (R.mesiN > 12 || ui.sp === 't' ? ' ' + e.slice(2, 4) : '');
-  const andam = `<div class="card"><div class="ch"><span class="h">Andamento</span><span class="mu">${R.mesiN === 1 ? 'per giorno' : 'per mese'}</span></div>${barreSp(R.serie, lab, imax)}
-    <div class="mu" style="margin-top:8px">${R.mesiN === 1 ? 'Giorno' : 'Mese'} più alto: <b style="color:var(--tx)">${R.mesiN === 1 ? 'il ' + R.serie[imax].e : mesi(R.serie[imax].e)}</b>, ${eur(R.serie[imax].v)}</div></div>`;
+  const lab = R.mesiN === 1 ? e => dtB(`${a}-${e.padStart(2, '0')}`) : e => meseBreve(e) + ((R.mesiN > 12 || ui.sp === 't') && (e.slice(5) === '01' || e === R.serie[0].e) ? ' ' + e.slice(2, 4) : '');
+  const sb = ui.sbar != null && R.serie[ui.sbar] ? ui.sbar : null, media = R.mesiN === 1 ? R.mediaGiorno : R.mediaMese;
+  const andam = `<div class="card"><div class="ch"><span class="h">Andamento</span><span class="mu">${R.mesiN === 1 ? 'per giorno' : 'per mese'}</span></div>
+    <div class="mu" style="min-height:38px;margin-bottom:6px;font-size:13px">${sb != null ? `<b style="color:var(--tx)">${esc(R.mesiN === 1 ? lab(R.serie[sb].e) : mesi(R.serie[sb].e))}</b>: ${eur(R.serie[sb].v)}` : `Media ${eur0(media)} ${R.mesiN === 1 ? 'al giorno' : 'al mese'} (linea tratteggiata). Tocca una barra per il dettaglio.`}</div>
+    ${andamentoSp(R, sb, lab, media)}</div>`;
   const dove = `<div class="card"><div class="ch"><span class="h">Dove spendi di più</span><span class="mu">per descrizione</span></div>${R.dove.slice(0, 8).map(x => `<div class="row" style="min-height:52px;cursor:default"><div class="c"><b>${esc(x.nome)}</b><small>${x.n} volt${x.n === 1 ? 'a' : 'e'}</small></div><div class="a"><b>${eur(x.v)}</b><small>${pc1(x.pct)}</small></div></div>`).join('')}</div>`;
-  const wmax = R.sett.indexOf(Math.max(...R.sett));
-  const sett = `<div class="card"><div class="ch"><span class="h">Giorno della settimana</span></div>${barreSp(R.sett.map((v, i) => ({ e: GSET[i], v })), e => e, wmax)}<div class="mu" style="margin-top:8px">Spendi di più il <b style="color:var(--tx)">${['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'][wmax]}</b>: ${eur(R.sett[wmax])} (${R.settN[wmax]} movimenti)</div></div>`;
   const alte = `<div class="card"><div class="ch"><span class="h">Le spese più alte</span></div>${R.top.map(rigaMov).join('')}</div>`;
-  return head + `<div class="grid"><div>${riep}${proj}${fis}${cat}</div><div>${conti}${andam}${dove}${sett}${alte}</div></div>`;
+  return head + `<div class="grid"><div>${riep}${proj}${fis}${cat}</div><div>${conti}${andam}${dove}${alte}</div></div>`;
 }
 
 function det() {
@@ -848,9 +855,10 @@ const A = {
   cat: e => { ui.prev = ui.tab; ui.tab = 'mov'; ui.cat = e.dataset.c; ui.q = ui.conto = ''; render(); scrollTo(0, 0); },
   nocat: () => { ui.cat = ''; render(); },
   inv: () => vai({ k: 'conto', n: 'PAC FINECO' }),
-  spese: () => { ui.sp = ui.sp || 'm'; ui.ssel = null; vai({ k: 'spese' }); },
-  spper: e => { ui.sp = e.dataset.p; ui.ssel = null; render(); },
+  spese: () => { ui.sp = ui.sp || 'm'; ui.ssel = ui.sbar = null; vai({ k: 'spese' }); },
+  spper: e => { ui.sp = e.dataset.p; ui.ssel = ui.sbar = null; render(); },
   spmm: e => { ui.mese = shift(ui.mese, +e.dataset.k * (ui.sp === 'a' ? 12 : 1)); ui.ssel = null; render(); },
+  sbar: e => { const i = +e.dataset.i; ui.sbar = ui.sbar === i ? null : i; render(); },
   ssel: e => { const i = +e.dataset.i; ui.ssel = ui.ssel === i ? null : i; render(); },
   det: e => vai({ k: 'conto', n: e.dataset.n }), pat: () => vai({ k: 'pat' }), pac: () => vai({ k: 'pac' }),
   back: () => vai(ui.det.k === 'pac' ? { k: 'conto', n: 'PAC FINECO' } : null),
