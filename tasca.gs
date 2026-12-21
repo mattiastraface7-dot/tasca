@@ -7,7 +7,8 @@ const FOGLIO = 'TRANSAZIONI', TAB = 'Tasca';
 const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 const tz = () => SpreadsheetApp.getActive().getSpreadsheetTimeZone();
 const fmt = d => d instanceof Date ? Utilities.formatDate(d, tz(), "yyyy-MM-dd'T'HH:mm:ss") : String(d);
-const data = s => { const [a, b] = s.split('T'), [y, mo, d] = a.split('-'), [h, mi, se] = b.split(':'); return new Date(+y, mo - 1, +d, +h, +mi, +(se || 0)); };
+// L'ora va riletta nello stesso fuso in cui fmt() la scrive (quello del foglio), non in quello del progetto.
+const data = s => Utilities.parseDate((s + ':00').slice(0, 19), tz(), "yyyy-MM-dd'T'HH:mm:ss");
 
 function doPost(e) {
   const b = JSON.parse(e.postData.contents);

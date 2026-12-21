@@ -19,7 +19,7 @@ const range = (r, c, nr = 1, nc = 1) => {
 const sh = { getRange: range, getLastRow: () => { let n = righe.length; while (n && !(righe[n - 1] || []).some(x => x !== '' && x != null)) n--; return n || 1; } };
 let u = 0;
 const g = { Date, JSON, Math, String, Object, RegExp, SpreadsheetApp: { getActive: () => ({ getSheetByName: n => n === 'TRANSAZIONI' ? sh : null, getSpreadsheetTimeZone: () => 'x' }) },
-  Utilities: { getUuid: () => 'uuid-' + String(++u).padStart(4, '0') + '-zzzzzzz', formatDate: d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 19) } };
+  Utilities: { getUuid: () => 'uuid-' + String(++u).padStart(4, '0') + '-zzzzzzz', formatDate: d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 19), parseDate: s => new Date(s) } };
 vm.createContext(g); vm.runInContext(fs.readFileSync(__dirname + '/tasca.gs', 'utf8') + ';globalThis.run = run;', g);
 const run = b => JSON.parse(JSON.stringify(g.run(b)));
 
