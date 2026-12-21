@@ -118,7 +118,7 @@ dialog.sheet[open]{display:flex;flex-direction:column}
 <script src="calc.js"></script>
 <script>
 const KEY = 'tasca.v1';
-const VERSIONE = '20 · 21 dic'; // da cambiare insieme al nome della cache in sw.js, così si vede se un dispositivo è rimasto indietro
+const VERSIONE = '21 · 21 dic'; // da cambiare insieme al nome della cache in sw.js, così si vede se un dispositivo è rimasto indietro
 const TIPI = [['SPESE', 'Spesa'], ['REDDITO', 'Entrata'], ['TRASFERIMENTO', 'Trasferimento'], ['RISPARMI', 'Risparmio']];
 // Nessun dato personale nel codice: i valori veri arrivano dal foglio o dall'import.
 const DEF = {
@@ -160,6 +160,7 @@ const save = () => { localStorage[KEY] = JSON.stringify(S); render(); };
 const segno = m => m.tipo === 'SPESE' ? '−' : m.tipo === 'REDDITO' ? '+' : '';
 const classe = m => m.tipo === 'SPESE' ? 'neg' : m.tipo === 'REDDITO' ? 'pos' : '';
 const IC = {
+  clock: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0 M12 6v6l4 2',
   key: 'm21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4',
   car: 'M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2 M9 17h6 M5 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M15 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
   gift: 'M20 12v10H4V12 M2 7h20v5H2z M12 22V7 M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z',
@@ -847,6 +848,8 @@ function movForm(old, pre) {
           : riga(IC.tag, 'Categoria', nome ? valore({ ...cs, n: nome }) : '<span class="fv">Scegli</span>', 'cat', cats) + riga(IC.card, 'Conto', valore({ ...ctoS, n: nomeConto(f.conto) }), 'conto', contoChips('conto'))}
         <div class="fr"><div class="fd">${svg(IC.cal, 22)}<button type="button" class="cp2 ${f.g === oggi ? 'on' : ''}" data-a="fg" data-k="0">Oggi</button><button type="button" class="cp2 ${f.g === ieri ? 'on' : ''}" data-a="fg" data-k="-1">Ieri</button>
           <label class="dp ${f.g !== oggi && f.g !== ieri ? 'on' : ''}"><span>${dataBr(f.g)}</span>${svg(IC.chev, 16)}<input type="date" value="${f.g}" aria-label="Data"></label></div></div>
+        <div class="fr"><div class="fd">${svg(IC.clock, 22)}<span class="fl" style="font-weight:600;font-size:15px">Ora</span><button type="button" class="cp2" data-a="fnow">Adesso</button>
+          <label class="dp on"><span>${f.ora.slice(0, 5)}</span>${svg(IC.chev, 16)}<input type="time" value="${f.ora.slice(0, 5)}" aria-label="Ora"></label></div></div>
       </div>
       ${old ? `<button type="button" class="fdel" data-a="fdel">Elimina movimento</button>` : ''}
     </div>
@@ -870,7 +873,7 @@ function movForm(old, pre) {
   };
   d.className = 'sheet';
   d.oninput = e => { if (e.target.matches('.ft')) f.desc = e.target.value; else if (e.target.matches('.fn')) { f.catnew = e.target.value; FS.upd(); } };
-  d.onchange = e => { if (e.target.matches('.dp input') && e.target.value) { f.g = e.target.value; draw(); } };
+  d.onchange = e => { if (!e.target.value) return; if (e.target.matches('.dp input[type=date]')) { f.g = e.target.value; draw(); } else if (e.target.matches('.dp input[type=time]')) { f.ora = e.target.value.slice(0, 5) + ':00'; draw(); } };
   const fuoco = e => { if (e.target.matches('.ft, .fn') && f.kp) { f.kp = false; FS.upd(); } };
   d.addEventListener('focusin', fuoco);
   d.onkeydown = e => { // tastiera fisica (computer): cifre, virgola, cancella, invio
@@ -931,6 +934,7 @@ const A = {
   fcat: e => { const f = FS; f.cat = e.dataset.c; f.open = 'cat'; if (f.cat !== '__new') f.open = ''; f.draw(); if (f.cat === '__new') $('.fn')?.focus(); },
   fconto: e => { const f = FS; f[e.dataset.w] = e.dataset.n; f.open = ''; f.draw(); },
   fg: e => { FS.g = giorno(+e.dataset.k); FS.draw(); },
+  fnow: () => { FS.ora = nowIso().slice(11, 16) + ':00'; FS.draw(); },
   fk: e => { FS.amt = Calc.tastiera(FS.amt, e.dataset.k); FS.upd(); },
   fkb: () => { FS.kp = false; FS.upd(); },
   famt: () => { const f = FS; document.activeElement?.blur(); f.kp = true; f.open = ''; f.draw(); },
