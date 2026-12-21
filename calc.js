@@ -206,7 +206,7 @@ const Calc = (() => {
   };
 
   // Interessi maturati di un conto deposito nel mese di `oggi` ("AAAA-MM-GG"), giorno per giorno: saldo di fine giornata × tasso lordo / 365.
-  // `tassi` = [[dal "AAAA-MM-GG", % lordo], ...]. Gli interessi si accreditano il 1° del mese dopo, già tassati: `netto` toglie la ritenuta.
+  // Conta i giorni finiti (fino a ieri): quello di oggi matura a fine giornata. `tassi` = [[dal "AAAA-MM-GG", % lordo], ...]. Gli interessi si accreditano il 1° del mese dopo, già tassati: `netto` toglie la ritenuta.
   // Ritorna anche la stima a fine mese (saldo di oggi per i giorni che restano) e quella del mese prima, per precompilare l'accredito.
   const interessi = (m, conto, tassi, oggi, tasse = 0.26) => {
     const pad = n => String(n).padStart(2, '0'), dd = y => new Date(+y.slice(0, 4), +y.slice(5), 0).getDate();
@@ -216,7 +216,7 @@ const Calc = (() => {
     const saldo = d => (+conto.iniz || 0) + ev.reduce((t, [g, v]) => g <= d ? t + v : t, 0);
     const somma = (y, da, a, fisso) => { let l = 0; for (let g = da; g <= a; g++) { const d = `${y}-${pad(g)}`; l += (fisso == null ? saldo(d) : fisso) * tasso(d) / 100 / 365; } return l; };
     const mese = oggi.slice(0, 7), g = +oggi.slice(8, 10), n = dd(mese), s = saldo(oggi), prec = (() => { const k = +mese.slice(0, 4) * 12 + +mese.slice(5) - 2, y = `${Math.floor(k / 12)}-${pad(k % 12 + 1)}`; const l = somma(y, 1, dd(y)); return { mese: y, lordo: l, netto: l * (1 - tasse) }; })();
-    const lordo = somma(mese, 1, g), fine = lordo + (g < n ? somma(mese, g + 1, n, s) : 0);
+    const lordo = somma(mese, 1, g - 1), fine = lordo + somma(mese, g, n, s); // l'interesse di un giorno matura a fine giornata: oggi non è ancora maturato
     return { saldo: s, tasso: tasso(oggi), perGiorno: s * tasso(oggi) / 100 / 365, giorno: g, giorniMese: n, lordo, netto: lordo * (1 - tasse), fineLordo: fine, fineNetto: fine * (1 - tasse), prec, prossimo: ord.find(([da]) => da > oggi) || null };
   };
 

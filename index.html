@@ -118,7 +118,7 @@ dialog.sheet[open]{display:flex;flex-direction:column}
 <script src="calc.js"></script>
 <script>
 const KEY = 'tasca.v1';
-const VERSIONE = '19 · 20 dic'; // da cambiare insieme al nome della cache in sw.js, così si vede se un dispositivo è rimasto indietro
+const VERSIONE = '20 · 21 dic'; // da cambiare insieme al nome della cache in sw.js, così si vede se un dispositivo è rimasto indietro
 const TIPI = [['SPESE', 'Spesa'], ['REDDITO', 'Entrata'], ['TRASFERIMENTO', 'Trasferimento'], ['RISPARMI', 'Risparmio']];
 // Nessun dato personale nel codice: i valori veri arrivano dal foglio o dall'import.
 const DEF = {
@@ -572,7 +572,7 @@ function interessiCard(c) {
   const ym = nowIso().slice(0, 7), fatto = S.m.some(m => m.tipo === 'RISPARMI' && m.conto === c.n && /^interess/i.test(m.desc || '') && m.t.startsWith(ym));
   const pross = I.prossimo ? `<div class="mu" style="margin-top:2px">Dal ${new Date(I.prossimo[0] + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} sale al ${t(I.prossimo[1])} lordo</div>` : '';
   return `<div class="card"><div class="ch"><span class="h">Interessi maturati</span><span class="mu">stima</span></div>
-    <div class="lbl">${esc(mesi(nowIso().slice(0, 7)).replace(/ \d+$/, ''))}, fino a oggi (netti)</div><div class="big" style="margin-top:6px"><span class="pos">+${eurS(I.netto)}</span></div>
+    <div class="lbl">${esc(mesi(nowIso().slice(0, 7)).replace(/ \d+$/, ''))}, fino a ieri (netti)</div><div class="big" style="margin-top:6px"><span class="pos">+${eurS(I.netto)}</span></div>
     <div class="mu" style="margin-top:4px">${eurS(I.lordo)} lordi, meno il 26% di ritenuta. Te li accreditano già tassati il 1° del mese dopo.</div>
     <div class="sg"><div><div class="lbl">Al giorno</div><b>${eurS(I.perGiorno)}</b><small class="mu">lordi, oggi</small></div><div><div class="lbl">A fine mese</div><b>${eurS(I.fineNetto)}</b><small class="mu">netti, stima</small></div><div><div class="lbl">Tasso</div><b>${t(I.tasso)}</b><small class="mu">lordo annuo</small></div><div><div class="lbl">Saldo di oggi</div><b>${eurS(I.saldo)}</b><small class="mu">su cui maturano</small></div></div>${pross}
     ${!fatto && I.prec.netto >= 0.005 ? `<button class="btn p" data-a="traccr" data-n="${esc(c.n)}" style="margin-top:14px;width:100%">Registra l'accredito di ${esc(mesi(I.prec.mese).replace(/ \d+$/, ''))} (${ui.hide ? MASK : eur(I.prec.netto)})</button><small class="mu" style="display:block;margin-top:6px">Importo stimato: correggilo con quello che ti ha accreditato davvero.</small>` : ''}
